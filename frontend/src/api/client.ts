@@ -3795,6 +3795,33 @@ export interface GitHubBackupTriggerResponse {
   files_changed: number;
 }
 
+// Voron patch series (B5): one summary of everything that needs a hand
+export interface AlertsMaintenanceItem {
+  item_id: number;
+  printer_id: number;
+  printer_name: string;
+  name: string;
+  hours_until_due: number;
+  days_until_due: number | null;
+}
+
+export interface AlertsLowStockSpool {
+  spool_id: number;
+  material: string;
+  brand: string | null;
+  color_name: string | null;
+  remaining_g: number;
+  remaining_pct: number;
+}
+
+export interface AlertsSummary {
+  maintenance_due: AlertsMaintenanceItem[];
+  maintenance_warning: AlertsMaintenanceItem[];
+  low_stock: AlertsLowStockSpool[];
+  low_stock_threshold_pct: number;
+  total: number;
+}
+
 export interface NotificationTestRequest {
   provider_type: ProviderType;
   config: Record<string, unknown>;
@@ -7804,6 +7831,8 @@ export const api = {
     const path = printerId === undefined ? '/maintenance/log' : `/maintenance/printers/${printerId}/log`;
     return request<{ deleted: number }>(`${path}?older_than_days=${olderThanDays}`, { method: 'DELETE' });
   },
+  // Voron patch series (B5): maintenance due + low stock in one call, for the layout banner
+  getAlertsSummary: () => request<AlertsSummary>('/alerts/summary'),
   deleteMaintenanceLogEntry: (entryId: number) =>
     request<{ status: string; id: number }>(`/maintenance/log/${entryId}`, { method: 'DELETE' }),
   setPrinterHours: (printerId: number, totalHours: number) =>
