@@ -372,6 +372,7 @@ export default {
     },
     pageView: {
       openCamWallPage: 'Camerawand als pagina openen',
+      openTvPage: 'Tv-modus',
       cards: 'Kaarten',
       camWall: 'Camerawand',
     },
@@ -415,6 +416,25 @@ export default {
         statusOverlayHint: 'Compact: alleen statusbadge. Volledig: + voortgang, laag, resterende tijd, eindtijd, temperaturen.',
         controls: 'Tegelbediening',
         controlsHint: 'Pauzeren, stoppen en kamerlicht op elke tegel: bij aanwijzen of altijd. Touchscreens tonen ze altijd.',
+      },
+    },
+    // TV / kiosk mode (voron B10)
+    tv: {
+      title: 'Printfarm',
+      backToApp: 'Terug naar Bambuddy',
+      refreshInterval: 'Verversen',
+      everySeconds: 'elke {{seconds}}s',
+      cameras: "Camera's",
+      total: '{{count}} printers',
+      currentJob: 'Huidige print',
+      unnamedJob: 'Actieve print',
+      progress: 'Printvoortgang',
+      eta: 'Klaar om {{time}}',
+      idleHint: {
+        idle: 'Klaar om te printen',
+        finished: 'Print klaar, bed nog niet leeggehaald',
+        error: 'Heeft aandacht nodig',
+        offline: 'Geen verbinding',
       },
     },
     // Controls

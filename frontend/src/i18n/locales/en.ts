@@ -374,6 +374,7 @@ export default {
     },
     pageView: {
       openCamWallPage: 'Open cam wall as page',
+      openTvPage: 'TV mode',
       cards: 'Cards',
       camWall: 'Cam wall',
     },
@@ -417,6 +418,25 @@ export default {
         statusOverlayHint: 'Compact: state badge only. Full: + progress, layer, time left, finish time, temperatures.',
         controls: 'Tile controls',
         controlsHint: 'Pause, stop and the chamber light on each tile: on hover, or always. Touch screens always show them.',
+      },
+    },
+    // TV / kiosk mode (voron B10)
+    tv: {
+      title: 'Print farm',
+      backToApp: 'Back to Bambuddy',
+      refreshInterval: 'Refresh',
+      everySeconds: 'every {{seconds}}s',
+      cameras: 'Cameras',
+      total: '{{count}} printers',
+      currentJob: 'Current job',
+      unnamedJob: 'Active print',
+      progress: 'Print progress',
+      eta: 'ETA {{time}}',
+      idleHint: {
+        idle: 'Ready to print',
+        finished: 'Print finished, bed not cleared yet',
+        error: 'Needs attention',
+        offline: 'No connection',
       },
     },
     // Controls

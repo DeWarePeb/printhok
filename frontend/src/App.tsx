@@ -31,6 +31,7 @@ const FileManagerPage = lazyPage(() => import('./pages/FileManagerPage'), 'FileM
 const LibraryTrashPage = lazyPage(() => import('./pages/LibraryTrashPage'), 'LibraryTrashPage');
 const CameraPage = lazyPage(() => import('./pages/CameraPage'), 'CameraPage');
 const CamWallPage = lazyPage(() => import('./pages/CamWallPage'), 'CamWallPage');
+const TvPage = lazyPage(() => import('./pages/TvPage'), 'TvPage');
 const StreamOverlayPage = lazyPage(() => import('./pages/StreamOverlayPage'), 'StreamOverlayPage');
 const ExternalLinkPage = lazyPage(() => import('./pages/ExternalLinkPage'), 'ExternalLinkPage');
 const GroupEditPage = lazyPage(() => import('./pages/GroupEditPage'), 'GroupEditPage');
@@ -217,6 +218,10 @@ function App() {
                     ?token= kiosk has no session to protect; the page itself sends a
                     tokenless visitor to /login, and the backend gates the feed. */}
                 <Route path="/camwall" element={<CamWallPage />} />
+                {/* TV / kiosk mode (voron B10): status-first sibling of the Cam Wall.
+                    Outside the layout for the same reason — a wall display wants no
+                    sidebar. Signed-in only; the page bounces a visitor to /login. */}
+                <Route path="/tv" element={<TvPage />} />
 
                 {/* SpoolBuddy kiosk UI */}
                 <Route element={<ProtectedRoute><WebSocketProvider><SpoolBuddyLayout /></WebSocketProvider></ProtectedRoute>}>
