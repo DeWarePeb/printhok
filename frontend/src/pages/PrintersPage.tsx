@@ -5500,7 +5500,9 @@ function PrinterCard({
                       const sideBadge = amsSideBadge(ams.id, amsExtruderMap, amsSwitchInlet, ftsInstalled);
                       const cardAms3h = isAms3hUnit(ams);
                       const cardLabel = getAmsLabel(ams.id, ams.ams_type);
-                      const slotIndexes = Array.from({ length: amsUnitSlotCount(ams) }, (_, slotIdx) => slotIdx);
+                      // A Klipper MMU (voron patch series) has as many slots as it has gates.
+                     const klipperSlots = printer.provider === 'klipper' ? Math.max(1, ams.tray.length) : null;
+                     const slotIndexes = Array.from({ length: klipperSlots ?? amsUnitSlotCount(ams) }, (_, slotIdx) => slotIdx);
                       // The AMS 3H dryer box around its two back-row slots, with the
                       // dryer's own humidity and temperature.
                       const ams3hDrySlots = cardAms3h ? (ams.dryer_slots ?? []) : [];
@@ -5515,7 +5517,7 @@ function PrinterCard({
 
                       return (
                         // The AMS 3H card is ten half-slot columns wide: five slots, nine gaps.
-                        <div key={ams.id} style={cardAms3h ? getAmsCardStyle(5, 9) : getAmsCardStyle(4)} className="min-w-0 p-2 bg-bambu-dark rounded-[10px] space-y-1">
+                        <div key={ams.id} style={cardAms3h ? getAmsCardStyle(5, 9) : getAmsCardStyle(klipperSlots ?? 4)} className="min-w-0 p-2 bg-bambu-dark rounded-[10px] space-y-1">
                             {/* Header: Label + Stats (no icon) */}
                             <div className="flex w-full min-h-7 items-center justify-between gap-2 rounded-lg bg-bambu-dark-secondary px-2 py-1">
                               <div className="flex min-w-0 flex-1 items-center gap-1.5">
@@ -5674,7 +5676,7 @@ function PrinterCard({
                               </div>
                             )}
                             {/* Slots grid: 4 columns - always render 4 slots (nine on the AMS 3H) */}
-                            <div className="grid w-full gap-1" style={cardAms3h ? ams3hSlotGridStyle : slotGridStyle(4)}>
+                            <div className="grid w-full gap-1" style={cardAms3h ? ams3hSlotGridStyle : slotGridStyle(klipperSlots ?? 4)}>
                               {ams3hDryer && (
                                 <div
                                   aria-hidden="true"
