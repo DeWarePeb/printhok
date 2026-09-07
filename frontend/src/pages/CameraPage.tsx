@@ -1,3 +1,4 @@
+import { getBrand } from '../brand';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -146,7 +147,7 @@ function CameraView({ onPoppedIn }: { onPoppedIn: () => void }) {
       document.title = `${printer.name} - Camera`;
     }
     return () => {
-      document.title = 'Bambuddy';
+      document.title = getBrand().name;
     };
   }, [printer]);
 
