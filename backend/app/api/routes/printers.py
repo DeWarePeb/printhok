@@ -59,7 +59,6 @@ from backend.app.schemas.printer import (
     PrinterResponseWithSecret,
     PrinterStatus,
     PrinterUpdate,
-    klipper_identity_from_url,
     PrintOptionsResponse,
     QueuePreheat,
     WLEDConnectionInfo,
@@ -67,6 +66,7 @@ from backend.app.schemas.printer import (
     WLEDPresetListRequest,
     WLEDPresetTestRequest,
     hms_error_responses,
+    klipper_identity_from_url,
 )
 from backend.app.services import camera_light as camera_light_service, drying_preflight, kprofile_drift, plate_clear
 from backend.app.services.moonraker_client import probe_moonraker
