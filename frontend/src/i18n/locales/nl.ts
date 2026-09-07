@@ -7122,7 +7122,7 @@ export default {
     configuration: 'Configuratie',
     testConfiguration: 'Configuratie testen',
     printerFilter: 'Printerfilter',
-    onlyFromPrinter: 'Alleen meldingen verzenden voor gebeurtenissen van deze printer',
+    onlyFromPrinter: 'Alleen meldingen verzenden voor gebeurtenissen van de aangevinkte printers. Niets aangevinkt betekent alle printers.',
     attachPhotoLabel: 'Foto bijvoegen',
     attachPhotoDescription: 'Een camera-momentopname meesturen met meldingen, als er een is gemaakt voor de gebeurtenis',
     quietHoursDnd: 'Stille uren (Niet storen)',

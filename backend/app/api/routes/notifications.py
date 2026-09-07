@@ -23,6 +23,7 @@ from backend.app.core.permissions import Permission
 from backend.app.core.printer_scope import PrinterScope, ensure_printers_exist
 from backend.app.models.notification import NotificationLog, NotificationProvider
 from backend.app.models.notification_lock_screen_widget import NotificationLockScreenWidget
+from backend.app.models.printer import Printer
 from backend.app.models.user import User
 from backend.app.schemas.notification import (
     AppMessage,
@@ -182,6 +183,7 @@ def _provider_to_dict(provider: NotificationProvider) -> dict:
         "daily_digest_time": provider.daily_digest_time,
         # Printer filter
         "printer_id": provider.printer_id,
+        "printer_ids": provider.scoped_printer_ids(),
         # Status tracking
         "last_success": provider.last_success,
         "last_error": provider.last_error,
@@ -205,6 +207,11 @@ def _provider_in_scope(provider: NotificationProvider, printer_scope: PrinterSco
     """
     if printer_scope.is_unrestricted:
         return True
+    # Voron B2: a provider narrowed to several printers is theirs only when
+    # every one of them is in their groups.
+    scoped = provider.scoped_printer_ids()
+    if scoped:
+        return all(printer_scope.allows(pid) for pid in scoped)
     return provider.printer_id is not None and printer_scope.allows(provider.printer_id)
 
 
@@ -238,6 +245,21 @@ def _ensure_target_in_scope(printer_id: int | None, printer_scope: PrinterScope)
     if printer_id is None:
         raise HTTPException(status_code=400, detail="Choose one of your printers for this provider")
     printer_scope.ensure(printer_id)
+async def _validated_printer_ids(db: AsyncSession, printer_ids: list[int]) -> list[int]:
+    """Dedupe and check that every selected printer exists (400 otherwise)."""
+    unique_ids = sorted(set(printer_ids))
+    if not unique_ids:
+        return []
+    result = await db.execute(select(Printer.id).where(Printer.id.in_(unique_ids)))
+    known = set(result.scalars().all())
+    missing = [pid for pid in unique_ids if pid not in known]
+    if missing:
+        raise HTTPException(status_code=400, detail=f"Unknown printer id(s): {', '.join(map(str, missing))}")
+    return unique_ids
+
+
+def _dump_printer_ids(printer_ids: list[int]) -> str | None:
+    return json.dumps(printer_ids) if printer_ids else None
 
 
 @router.get("/", response_model=list[NotificationProviderResponse])
@@ -261,7 +283,11 @@ async def create_notification_provider(
     printer_scope: PrinterScope = RequestPrinterScope,
 ):
     """Create a new notification provider."""
-    _ensure_target_in_scope(provider_data.printer_id, printer_scope)
+    # Voron B2: a printer list is checked printer by printer; without one the
+    # single printer_id is checked as upstream does.
+    scoped_printer_ids = await _validated_printer_ids(db, provider_data.printer_ids)
+    for pid in scoped_printer_ids or [provider_data.printer_id]:
+        _ensure_target_in_scope(pid, printer_scope)
     await ensure_printers_exist(db, [provider_data.printer_id])
     try:
         reject_placeholder(provider_data.config)
@@ -334,7 +360,9 @@ async def create_notification_provider(
         daily_digest_enabled=provider_data.daily_digest_enabled,
         daily_digest_time=provider_data.daily_digest_time,
         # Printer filter
-        printer_id=provider_data.printer_id,
+        # A printer list wins over the legacy single printer_id; never store both.
+        printer_id=None if scoped_printer_ids else provider_data.printer_id,
+        printer_ids=_dump_printer_ids(scoped_printer_ids),
     )
 
     db.add(provider)
@@ -725,6 +753,9 @@ async def update_notification_provider(
     update_dict = update_data.model_dump(exclude_unset=True)
     if "printer_id" in update_dict:
         _ensure_target_in_scope(update_dict["printer_id"], printer_scope)
+    if update_dict.get("printer_ids"):
+        for pid in update_dict["printer_ids"]:
+            _ensure_target_in_scope(pid, printer_scope)
     await ensure_printers_exist(db, [update_dict.get("printer_id")])
 
     effective_type = update_dict.get("provider_type") or provider.provider_type
@@ -746,7 +777,16 @@ async def update_notification_provider(
             raise HTTPException(status_code=422, detail=str(exc)) from None
 
     for key, value in update_dict.items():
-        if key == "config" and value is not None:
+        if key == "printer_ids":
+            scoped_printer_ids = await _validated_printer_ids(db, value or [])
+            provider.printer_ids = _dump_printer_ids(scoped_printer_ids)
+            if scoped_printer_ids:
+                provider.printer_id = None
+        elif key == "printer_id":
+            provider.printer_id = value
+            if value is not None:
+                provider.printer_ids = None
+        elif key == "config" and value is not None:
             setattr(provider, key, json.dumps(value))
         elif key == "provider_type" and value is not None:
             setattr(provider, key, value.value)
