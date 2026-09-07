@@ -1,3 +1,4 @@
+import { getBrand } from '../brand';
 import { useEffect, useMemo, useRef } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -324,7 +325,7 @@ export function StreamOverlayPage() {
   useEffect(() => {
     document.title = printer ? `${printer.name} - ${t('streamOverlay.title')}` : t('streamOverlay.title');
     return () => {
-      document.title = 'Bambuddy';
+      document.title = getBrand().name;
     };
   }, [printer, t]);
 
@@ -484,8 +485,8 @@ export function StreamOverlayPage() {
           rel="noopener noreferrer"
         >
           <img
-            src="/img/bambuddy_logo_dark_transparent.png"
-            alt="Bambuddy"
+            src={getBrand().logoDark}
+            alt={getBrand().name}
             className={`classic-overlay__logo ${sizes.logoHeight} object-contain drop-shadow-lg hover:scale-105 transition-transform`}
           />
         </a>
