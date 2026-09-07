@@ -6626,9 +6626,11 @@ function PrinterCard({
                       const sideBadge = amsSideBadge(ams.id, amsExtruderMap, amsSwitchInlet, ftsInstalled);
                       const cardAms3h = isAms3hUnit(ams);
                       const cardLabel = getAmsLabel(ams.id, ams.ams_type);
-                      const slotIndexes = Array.from({ length: amsUnitSlotCount(ams) }, (_, slotIdx) => slotIdx);
-                      // Slots in one row: four.
-                      const cardColumns = Math.max(4, slotIndexes.length);
+                      // A Klipper MMU (voron patch series) has as many slots as it has gates.
+                      const klipperSlots = printer.provider === 'klipper' ? Math.max(1, ams.tray.length) : null;
+                      const slotIndexes = Array.from({ length: klipperSlots ?? amsUnitSlotCount(ams) }, (_, slotIdx) => slotIdx);
+                      // Slots in one row: four (a Klipper MMU: one per gate).
+                      const cardColumns = klipperSlots ?? Math.max(4, slotIndexes.length);
                       // A rack AMS staggers its slots in two rows, as on the unit:
                       // the AMS 3H nine (five slots wide), the AMS 3P seven (four
                       // slots wide, so it fits a phone and an M card, #3899).
