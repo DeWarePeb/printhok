@@ -84,6 +84,7 @@ class NotificationProvider(Base):
     on_print_failed: Mapped[bool | None] = mapped_column(Boolean, default=True)
     on_print_stopped: Mapped[bool | None] = mapped_column(Boolean, default=True)  # User cancelled/stopped print
     on_print_progress: Mapped[bool | None] = mapped_column(Boolean, default=False)  # 25%, 50%, 75% milestones
+    on_print_almost_done: Mapped[bool | None] = mapped_column(Boolean, default=False)  # shortly before the end, with snapshot
     on_print_missing_spool_assignment: Mapped[bool | None] = mapped_column(
         Boolean, default=False
     )  # Print started with unassigned required tray(s)
