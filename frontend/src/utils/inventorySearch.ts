@@ -15,7 +15,10 @@ export function exactSpoolIdQuery(query: string): number | null {
 
 /**
  * Return true when spool matches the search query across all searchable text fields.
- * Case-insensitive. Empty query always returns true.
+ * Case-insensitive. Empty or whitespace-only query always returns true.
+ * A query with several words matches when every word appears in at least one
+ * field, so "abs black" finds a black ABS spool (material + colour) and
+ * "bambu petg" a Bambu Lab PETG spool (brand + material).
  */
 export function spoolMatchesQuery(spool: InventorySpool, query: string): boolean {
   const q = query.trim().toLowerCase();
@@ -24,35 +27,31 @@ export function spoolMatchesQuery(spool: InventorySpool, query: string): boolean
   const exactId = exactSpoolIdQuery(q);
   if (exactId !== null) return spool.id === exactId;
 
-  return (
-    String(spool.id).includes(q) ||
-    spool.material.toLowerCase().includes(q) ||
-    (spool.brand?.toLowerCase().includes(q) ?? false) ||
-    // Both the stored name and the displayed one. They differ often: a Bambu
-    // tag may carry no colour name or an internal code, and Spoolman has no
-    // such field, so what the list shows is usually resolved from the swatch's
-    // hex. Searching only the stored value means typing what you can plainly
-    // read finds nothing (#3090).
-    (spool.color_name?.toLowerCase().includes(q) ?? false) ||
-    (resolveSpoolColorName(spool.color_name, spool.rgba, spool.color_name_is_synthesized)
-      ?.toLowerCase()
-      .includes(q) ??
-      false) ||
-    (spool.subtype?.toLowerCase().includes(q) ?? false) ||
-    (spool.note?.toLowerCase().includes(q) ?? false) ||
-    (spool.slicer_filament_name?.toLowerCase().includes(q) ?? false) ||
-    (spool.storage_location?.toLowerCase().includes(q) ?? false) ||
-    (spool.material_number?.toLowerCase().includes(q) ?? false) ||
-    (spool.suppliers?.some(
-      (link) =>
-        link.supplier_name.toLowerCase().includes(q) ||
-        (link.supplier_article_number?.toLowerCase().includes(q) ?? false)
-    ) ?? false)
-  );
+  // Every word must match some field, but not necessarily the same one, so
+  // "pla red" finds a red PLA spool (fork B3). Both the stored colour name and
+  // the displayed one are searched: they often differ (#3090).
+  const terms = q.split(/\s+/).filter(Boolean);
+  const haystack = [
+    String(spool.id),
+    spool.material,
+    spool.brand,
+    spool.color_name,
+    resolveSpoolColorName(spool.color_name, spool.rgba, spool.color_name_is_synthesized),
+    spool.subtype,
+    spool.note,
+    spool.slicer_filament_name,
+    spool.storage_location,
+    spool.material_number,
+    ...(spool.suppliers ?? []).flatMap((link) => [link.supplier_name, link.supplier_article_number]),
+  ]
+    .filter((value): value is string => Boolean(value))
+    .map((value) => value.toLowerCase());
+
+  return terms.every((term) => haystack.some((value) => value.includes(term)));
 }
 
 /** Filter a spool list by a free-text search query. */
 export function filterSpoolsByQuery(spools: InventorySpool[], query: string): InventorySpool[] {
-  if (!query) return spools;
+  if (!query.trim()) return spools;
   return spools.filter((spool) => spoolMatchesQuery(spool, query));
 }
