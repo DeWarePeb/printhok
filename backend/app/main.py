@@ -150,9 +150,9 @@ from backend.app.services.print_scheduler import scheduler as print_scheduler
 from backend.app.services.print_storage import (
     REASON_FTP_TRANSFER_FAILED,
     REASON_FTPS_COOLOFF,
+    StorageVerdict,
     external_storage_present,
     ftp_probe_paths,
-    StorageVerdict,
     print_file_reachable_over_ftp,
 )
 from backend.app.services.printer_manager import (

@@ -50,16 +50,15 @@ from backend.app.schemas.printer import (
     PrinterResponseWithSecret,
     PrinterStatus,
     PrinterUpdate,
-    klipper_identity_from_url,
     PrintOptionsResponse,
     WLEDConnectionInfo,
     WLEDPreset,
     WLEDPresetListRequest,
     WLEDPresetTestRequest,
     hms_error_responses,
+    klipper_identity_from_url,
 )
 from backend.app.services import camera_light as camera_light_service, drying_preflight, kprofile_drift
-from backend.app.services.moonraker_client import probe_moonraker
 from backend.app.services.bambu_ftp import (
     DownloadDeadlineExceeded,
     FileNotOnPrinterError,
@@ -74,6 +73,7 @@ from backend.app.services.bambu_ftp import (
 )
 from backend.app.services.hms_actions import HMSAction
 from backend.app.services.pause_eta import next_pause
+from backend.app.services.moonraker_client import probe_moonraker
 from backend.app.services.print_storage import ftp_probe_paths, print_file_reachable_over_ftp
 from backend.app.services.printer_diagnostic import run_connection_diagnostic
 from backend.app.services.printer_file_cache import printer_file_cache
