@@ -69,6 +69,7 @@ from backend.app.api.routes import (
     notifications,
     obico,
     octoeverywhere,
+    open_filament_database,
     orca_cloud,
     overlay_branding,
     pending_uploads,
@@ -14754,6 +14755,7 @@ app.include_router(github_backup.router, prefix=app_settings.api_prefix)
 app.include_router(local_backup.router, prefix=app_settings.api_prefix)
 app.include_router(obico.router, prefix=app_settings.api_prefix)
 app.include_router(octoeverywhere.router, prefix=app_settings.api_prefix)
+app.include_router(open_filament_database.router, prefix=app_settings.api_prefix)
 app.include_router(metrics.router, prefix=app_settings.api_prefix)
 app.include_router(virtual_printers.router, prefix=app_settings.api_prefix)
 app.include_router(spoolbuddy.router, prefix=app_settings.api_prefix)

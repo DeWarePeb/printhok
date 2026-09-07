@@ -51,10 +51,16 @@ export interface SpoolFormData {
   // Last drying (#2863), as a datetime-local value in the browser's time zone.
   // Empty means never dried. Only shown and sent when editing.
   last_dried_at: string;
+  // Provenance marker: '' (manual) or OFDB_DATA_ORIGIN when the OFDB lookup
+  // filled the form. Read back from the spool when editing.
+  data_origin: string;
   // When set the spool is linked to a specific Spoolman filament catalog entry;
   // the backend skips find_or_create_filament() and uses this ID directly.
   spoolman_filament_id: number | null;
 }
+
+// Spool.data_origin value for OFDB-created spools (String(20) column — exactly 20 chars).
+export const OFDB_DATA_ORIGIN = 'openfilamentdatabase';
 
 export const defaultFormData: SpoolFormData = {
   material: '',
@@ -76,6 +82,7 @@ export const defaultFormData: SpoolFormData = {
   material_number: '',
   location_id: null,
   last_dried_at: '',
+  data_origin: '',
   spoolman_filament_id: null,
 };
 
@@ -229,6 +236,9 @@ export interface FilamentSectionProps extends SectionProps {
   onNozzleTempsChange?: (min: string, max: string) => void;
   // Why the range cannot be saved (see readNozzleTemps); shown under the field.
   nozzleTempsError?: 'nozzleTempIncomplete' | 'nozzleTempInvalid' | null;
+  // Show the Open Filament Database lookup panel (voron B6). Only when the
+  // setting is on and a new spool is being created.
+  openFilamentDatabaseEnabled?: boolean;
 }
 
 // Color section props
@@ -327,7 +337,10 @@ export function validateForm(
     };
   }
 
-  if (!formData.slicer_filament) {
+  // Not every Open Filament Database entry carries a slicer preset, and the
+  // rest of the row (brand/material/subtype/colour/weight) is still worth
+  // saving. The preset can be attached later in the edit form (voron B6).
+  if (!formData.slicer_filament && formData.data_origin !== OFDB_DATA_ORIGIN) {
     errors.slicer_filament = 'Slicer preset is required';
   }
 

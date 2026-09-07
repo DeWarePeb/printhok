@@ -568,6 +568,7 @@ export function SpoolFormModal({
             const dried = isCopying ? null : parseUTCDate(spool.last_dried_at);
             return dried ? toDateTimeLocalValue(dried) : '';
           })(),
+          data_origin: spool.data_origin || '',
           spoolman_filament_id: null,
         });
         setPresetInputValue(spool.slicer_filament_name || spool.slicer_filament || '');
@@ -975,7 +976,9 @@ export function SpoolFormModal({
 
   // Update field helper
   const updateField = <K extends keyof SpoolFormData>(key: K, value: SpoolFormData[K]) => {
-    const isLinkedField = SPOOLMAN_LINKED_FIELDS.has(key);
+    // An OFDB prefill (data_origin) replaces the whole identity, so it drops a
+    // Spoolman catalog link the same way a manual edit to a linked field does.
+    const isLinkedField = SPOOLMAN_LINKED_FIELDS.has(key) || key === 'data_origin';
     if (spoolmanMode && isLinkedField && formData.spoolman_filament_id !== null) {
       showToast(t('inventory.spoolmanFilamentUnlinked'), 'info');
     }
@@ -1037,6 +1040,7 @@ export function SpoolFormModal({
       ...(releaseTare
         ? { core_weight: defaultFormData.core_weight, core_weight_catalog_id: defaultFormData.core_weight_catalog_id }
         : {}),
+      data_origin: '',
     }));
     showToast(t('inventory.spoolmanFilamentSelected'), 'success');
   };
@@ -1614,6 +1618,9 @@ export function SpoolFormModal({
       category: formData.category.trim() || null,
       low_stock_threshold_pct: formData.low_stock_threshold_pct,
       material_number: formData.material_number.trim() || null,
+      // Provenance for OFDB-prefilled spools (voron B6). Local inventory only:
+      // Spoolman's create schema has no such column.
+      ...(spoolmanMode ? {} : { data_origin: formData.data_origin || null }),
       ...(spoolmanMode ? { spoolman_filament_id: formData.spoolman_filament_id } : {}),
     };
 
@@ -1846,6 +1853,7 @@ export function SpoolFormModal({
                     setNozzleTemps({ min, max, source: 'typed' });
                     setNozzleTempsError(null);
                   }}
+                  openFilamentDatabaseEnabled={!isEditing && !isCopying && Boolean(settingsForForm?.open_filament_database_enabled)}
                 />
               </div>
 

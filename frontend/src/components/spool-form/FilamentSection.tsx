@@ -2,11 +2,13 @@ import { useState, useRef, useEffect, useMemo } from 'react';
 import { Search, Loader2, ChevronDown, Cloud, CloudOff, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { FilamentSectionProps, FilamentOption } from './types';
+import { OFDB_DATA_ORIGIN } from './types';
 import { KNOWN_VARIANTS } from './constants';
 import { parsePresetName, splitSuggested } from './utils';
 import { GroupHeading } from './GroupHeading';
 import { PresetSourceBadge } from './PresetPicker';
 import { NumberInput } from '../NumberInput';
+import { OpenFilamentDatabaseSearch } from './OpenFilamentDatabaseSearch';
 
 // The identity fields a slicer preset can auto-fill.
 type PresetFilledField = 'material' | 'brand' | 'subtype';
@@ -46,8 +48,11 @@ export function FilamentSection({
   nozzleTemps,
   onNozzleTempsChange,
   nozzleTempsError,
+  openFilamentDatabaseEnabled = false,
 }: FilamentSectionProps) {
   const { t } = useTranslation();
+  // An OFDB-created spool may be saved without a preset (validateForm agrees).
+  const presetRequired = detailsRequired && formData.data_origin !== OFDB_DATA_ORIGIN;
   const [presetDropdownOpen, setPresetDropdownOpen] = useState(false);
   // What is typed into the open preset list. Kept apart from presetInputValue,
   // which is the chosen preset's name and is what gets saved: closing the list
@@ -265,11 +270,21 @@ export function FilamentSection({
         </div>
       )}
 
+      {/* Open Filament Database lookup (voron B6) — opt-in via Settings */}
+      {openFilamentDatabaseEnabled && !quickAdd && (
+        <OpenFilamentDatabaseSearch
+          formData={formData}
+          updateField={updateField}
+          setPresetInputValue={setPresetInputValue}
+          onNozzleTemps={onNozzleTempsChange}
+        />
+      )}
+
       {/* Slicer Preset (autocomplete) — hidden in quick-add mode */}
       {!quickAdd && (
         <div>
           <label className="block text-sm font-medium text-bambu-gray mb-1">
-            {t('inventory.slicerPreset')}{detailsRequired && ' *'}
+            {t('inventory.slicerPreset')}{presetRequired && ' *'}
           </label>
           <div className="relative" ref={presetRef}>
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-bambu-gray/50 pointer-events-none" />
