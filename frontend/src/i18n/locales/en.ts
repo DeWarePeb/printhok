@@ -6558,7 +6558,7 @@ export default {
     configuration: 'Configuration',
     testConfiguration: 'Test Configuration',
     printerFilter: 'Printer Filter',
-    onlyFromPrinter: 'Only send notifications for events from this printer',
+    onlyFromPrinter: 'Only send notifications for events from the ticked printers. Nothing ticked means all printers.',
     attachPhotoLabel: 'Attach Photo',
     attachPhotoDescription: 'Include a camera snapshot with notifications, when one was captured for the event',
     quietHoursDnd: 'Quiet Hours (Do Not Disturb)',
