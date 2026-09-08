@@ -32,6 +32,7 @@ const LibraryTrashPage = lazyPage(() => import('./pages/LibraryTrashPage'), 'Lib
 const CameraPage = lazyPage(() => import('./pages/CameraPage'), 'CameraPage');
 const CamWallPage = lazyPage(() => import('./pages/CamWallPage'), 'CamWallPage');
 const TvPage = lazyPage(() => import('./pages/TvPage'), 'TvPage');
+const FarmCommandCenterPage = lazyPage(() => import('./pages/FarmCommandCenterPage'), 'FarmCommandCenterPage');
 const StreamOverlayPage = lazyPage(() => import('./pages/StreamOverlayPage'), 'StreamOverlayPage');
 const ExternalLinkPage = lazyPage(() => import('./pages/ExternalLinkPage'), 'ExternalLinkPage');
 const GroupEditPage = lazyPage(() => import('./pages/GroupEditPage'), 'GroupEditPage');
@@ -251,6 +252,8 @@ function App() {
                   <Route path="finance" element={<PermissionRoute permission="cost_centers:read_own"><FinancePage /></PermissionRoute>} />
                   <Route path="maintenance" element={<MaintenancePage />} />
                   <Route path="projects" element={<ProjectsPage />} />
+                  {/* voron B11: farm command center */}
+                  <Route path="farm" element={<FarmCommandCenterPage />} />
                   <Route path="projects/:id" element={<ProjectDetailPage />} />
                   <Route path="inventory" element={<InventoryPage />} />
                   <Route path="files" element={<FileManagerPage />} />
