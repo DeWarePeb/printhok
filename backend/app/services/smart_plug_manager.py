@@ -14,6 +14,7 @@ from backend.app.services.homeassistant import homeassistant_service
 from backend.app.services.mqtt_relay import mqtt_relay
 from backend.app.services.plug_energy import get_plug_energy, mqtt_has_lifetime_counter
 from backend.app.services.printer_manager import printer_manager
+from backend.app.services.moonraker_plug import moonraker_plug_service
 from backend.app.services.rest_smart_plug import rest_smart_plug_service
 from backend.app.services.tasmota import tasmota_service
 from backend.app.utils.local_time import next_local_hour, to_naive_utc, utcnow_naive
@@ -166,6 +167,9 @@ class SmartPlugManager:
             return homeassistant_service
         if plug.plug_type == "rest":
             return rest_smart_plug_service
+        # Voron patch series (C3): a Moonraker [power] device on the linked printer.
+        if plug.plug_type == "moonraker":
+            return moonraker_plug_service
         return tasmota_service
 
     async def _configure_ha_service(self, db: AsyncSession | None = None):
