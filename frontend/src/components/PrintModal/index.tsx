@@ -283,6 +283,7 @@ export function PrintModal({
         scheduleType,
         scheduledTime,
         requireManualStart: queueItem.manual_start,
+        jobName: queueItem.job_name ?? '',
         requirePreviousSuccess: queueItem.require_previous_success,
         autoOffAfter: queueItem.auto_off_after,
         gcodeInjection: queueItem.gcode_injection ?? false,
@@ -1693,6 +1694,7 @@ export function PrintModal({
           gcode_injection: scheduleOptions.gcodeInjection,
           label: scheduleOptions.label ?? '',
           manual_start: needsReview || (scheduleOptions.scheduleType !== 'asap' && scheduleOptions.requireManualStart),
+          job_name: scheduleOptions.jobName.trim() || undefined,
           scheduled_time: scheduleOptions.scheduleType === 'scheduled' && scheduleOptions.scheduledTime
             ? new Date(scheduleOptions.scheduledTime).toISOString()
             : undefined,
@@ -1962,6 +1964,7 @@ export function PrintModal({
       gcode_injection: scheduleOptions.gcodeInjection,
       label: scheduleOptions.label ?? '',
       manual_start: needsReview || (scheduleOptions.scheduleType !== 'asap' && scheduleOptions.requireManualStart),
+      job_name: scheduleOptions.jobName.trim() || undefined,
       // When the user clicks "Print Anyway" on the frontend deficit warning,
       // persist that acknowledgement so the scheduler doesn't immediately
       // re-flag the item on its first dispatch tick (#1698-followup).
@@ -2011,6 +2014,7 @@ export function PrintModal({
               gcode_injection: scheduleOptions.gcodeInjection,
               label: scheduleOptions.label ?? '',
               manual_start: editManualStart,
+              job_name: scheduleOptions.jobName.trim() || undefined,
               ams_mapping: undefined,
               plate_id: plateId,
               scheduled_time: scheduleOptions.scheduleType === 'scheduled' && scheduleOptions.scheduledTime
@@ -2075,6 +2079,7 @@ export function PrintModal({
                 gcode_injection: scheduleOptions.gcodeInjection,
                 label: scheduleOptions.label ?? '',
                 manual_start: editManualStart,
+                job_name: scheduleOptions.jobName.trim() || undefined,
                 ams_mapping: printerMapping,
                 // Only ever set here, never cleared: an earlier "Print Anyway"
                 // stays acknowledged across an edit on the same printer. On
