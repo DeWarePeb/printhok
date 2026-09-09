@@ -1261,6 +1261,15 @@ export default {
     haToggleEntity: '{{entity}} omschakelen',
     noPrintersWithSmartPlugs: 'Geen printers met slimme stekkers',
     ungrouped: 'Niet gegroepeerd',
+    // Print button on a printer card: pick a file that is already in the
+    // library, instead of only being able to upload one.
+    printSource: {
+      title: 'Kies een bestand om af te drukken',
+      hint: 'Afdrukken op {{printer}} — kies een bestand uit je bibliotheek of upload een nieuw bestand',
+      empty: 'Nog geen geslicede bestanden in je bibliotheek',
+      noMatches: 'Geen bestanden gevonden',
+      uploadInstead: 'Bestand uploaden',
+    },
   },
 
   // Archives page

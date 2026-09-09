@@ -1255,6 +1255,15 @@ export default {
     haToggleEntity: '切換 {{entity}}',
     noPrintersWithSmartPlugs: '沒有配備智慧插座的印表機',
     ungrouped: '未分組',
+    // Print button on a printer card: pick a file that is already in the
+    // library, instead of only being able to upload one.
+    printSource: {
+      title: '選擇要列印的檔案',
+      hint: '在 {{printer}} 上列印 — 從檔案庫選擇檔案，或上傳新檔案',
+      empty: '檔案庫中還沒有已切片的檔案',
+      noMatches: '沒有符合的檔案',
+      uploadInstead: '上傳檔案',
+    },
   },
 
   // Archives page
