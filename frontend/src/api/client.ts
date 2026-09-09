@@ -1549,6 +1549,12 @@ export interface AppSettings {
   // energy_cost_per_kwh holds the sensor's last reading and is read-only.
   energy_price_source: 'fixed' | 'homeassistant';
   energy_price_ha_entity: string;
+  // Suggested selling price (fork). Upstream finance is chargeback; these answer
+  // the other question -- what should the print sell for.
+  pricing_enabled: boolean;
+  pricing_labour_per_hour: number;
+  pricing_markup: number;
+  pricing_floor: number;
   check_updates: boolean;
   check_printer_firmware: boolean;
   include_beta_updates: boolean;
@@ -3171,6 +3177,7 @@ export interface PrintBatchDispatchRequest {
 }
 
 export interface PrintQueueItemUpdate {
+  job_name?: string;  // Optional label; names the uploaded file (fork)
   printer_id?: number | null;  // null = unassign
   // A deliberate filament substitution in the mapping (#2799); see PrintModal.
   skip_filament_check?: boolean;
