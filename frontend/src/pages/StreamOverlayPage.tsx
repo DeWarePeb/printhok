@@ -480,7 +480,7 @@ export function StreamOverlayPage() {
       <div className="absolute top-4 right-4 z-10 flex flex-col items-end">
         {customLogo}
         <a
-          href="https://github.com/maziggy/bambuddy"
+          href="https://github.com/DeWarePeb/printhok"
           target="_blank"
           rel="noopener noreferrer"
         >
