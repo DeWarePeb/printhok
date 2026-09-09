@@ -1525,6 +1525,7 @@ async def add_to_queue(
             # Without queue:start_unreviewed the job waits for someone to
             # start it, whatever the request asked for (#1620)
             manual_start=data.manual_start or review_required,
+            job_name=data.job_name,
             skip_filament_check=data.skip_filament_check,
             ams_mapping=ams_mapping_json,
             nozzle_rack_choice=nozzle_rack_choice_json,
