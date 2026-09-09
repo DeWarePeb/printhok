@@ -18,6 +18,7 @@ import httpx
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.app.core.config import USER_AGENT
 from backend.app.core.logging_filters import redact_refused_headers
 from backend.app.models.archive import PrintArchive
 from backend.app.models.notification import (
@@ -44,7 +45,7 @@ DIGEST_RETRY_HOURS = 48
 # inventory). Previously this client leaked python-httpx/<version>, which
 # was both inconsistent with the rest of the project and a more obvious
 # bot signature for upstream WAFs.
-_USER_AGENT = "Bambuddy/1.0 (+https://github.com/maziggy/bambuddy)"
+_USER_AGENT = USER_AGENT
 
 # Appended to a Telegram outcome prompt in reaction mode (#3046); the message
 # itself carries no buttons there, so the user needs telling how to answer.
