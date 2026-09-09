@@ -187,6 +187,7 @@ _BOOL_SETTING_KEYS = frozenset(
         "disable_filament_warnings",
         "prefer_lowest_filament",
         "open_filament_database_enabled",
+        "pricing_enabled",
         "check_updates",
         "check_printer_firmware",
         "include_beta_updates",

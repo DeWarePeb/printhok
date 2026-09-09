@@ -6158,6 +6158,10 @@ export const api = {
     request<{ related_queue_items: number; currently_printing: number }>(
       `/archives/${id}/delete-impact`
     ),
+  getPriceReference: (days = 90) =>
+    request<{ median_unit_cost: number | null; sample_size: number; window_days: number }>(
+      `/archives/price-reference?days=${days}`,
+    ),
   getNo3MFWarning: () =>
     request<{
       has_fallback: boolean;
