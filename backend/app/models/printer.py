@@ -4,6 +4,7 @@ from sqlalchemy import JSON, Boolean, DateTime, Float, Integer, String, Text, fa
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from backend.app.core.database import Base
+from backend.app.services import provider_options
 
 
 class Printer(Base):
@@ -23,22 +24,6 @@ class Printer(Base):
     api_url: Mapped[str | None] = mapped_column(String(500), nullable=True)  # Moonraker base URL
     auth_token: Mapped[str | None] = mapped_column(String(500), nullable=True)  # Moonraker API key
     provider_options: Mapped[str | None] = mapped_column(Text, nullable=True)  # JSON, provider-specific
-
-    @property
-    def chamber_object(self) -> str | None:
-        """Klipper only (A6): the object that reports the chamber, kept in
-        provider_options. A property so PrinterResponse reads it from the row
-        like any column (from_attributes)."""
-        from backend.app.services import provider_options as _provider_options
-
-        return _provider_options.get_str(self.provider_options, "chamber_object")
-
-    @property
-    def transport(self) -> str | None:
-        """Klipper only (#2): how status arrives, also kept in provider_options."""
-        from backend.app.services import provider_options as _provider_options
-
-        return _provider_options.get_str(self.provider_options, "transport")
 
     model: Mapped[str | None] = mapped_column(String(50))
     location: Mapped[str | None] = mapped_column(String(100))  # Group/location name
@@ -104,6 +89,24 @@ class Printer(Base):
         back_populates="printer", cascade="all, delete-orphan"
     )
     ha_sensors: Mapped[list["PrinterHASensor"]] = relationship(back_populates="printer", cascade="all, delete-orphan")
+
+    # Provider-specific settings are stored together as JSON in provider_options
+    # rather than a column each. These read them back as ordinary attributes so
+    # every serialiser sees them: the responses are built with
+    # `PrinterResponse.model_validate(printer)`, which reads attributes off this
+    # object, so a value that lives only inside the JSON blob is saved correctly
+    # and then read back as null. Writes go the other way, through
+    # `provider_options.merge` in the routes — hence read-only here.
+
+    @property
+    def chamber_object(self) -> str | None:
+        """Klipper object reporting the chamber; None means guess (A6)."""
+        return provider_options.get_str(self.provider_options, "chamber_object")
+
+    @property
+    def transport(self) -> str | None:
+        """Klipper status transport: "auto" or "poll"; None means auto (A12)."""
+        return provider_options.get_str(self.provider_options, "transport")
 
 
 from backend.app.models.ams_history import AMSSensorHistory  # noqa: E402
