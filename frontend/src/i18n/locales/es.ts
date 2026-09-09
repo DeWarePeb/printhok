@@ -1071,6 +1071,15 @@ export default {
     dropNotSliced: 'Este archivo no tiene G-code laminado. Lamínalo primero y luego imprímelo.',
     dropToPrint: 'Suelte para imprimir',
     dropToQueue: 'Suelte para poner en cola',
+    // Print button on a printer card: pick a file that is already in the
+    // library, instead of only being able to upload one.
+    printSource: {
+      title: 'Elige un archivo para imprimir',
+      hint: 'Imprimiendo en {{printer}} — elige un archivo de tu biblioteca o sube uno nuevo',
+      empty: 'Aún no hay archivos laminados en tu biblioteca',
+      noMatches: 'Ningún archivo coincide con la búsqueda',
+      uploadInstead: 'Subir archivo',
+    },
   },
 
   // Archives page
