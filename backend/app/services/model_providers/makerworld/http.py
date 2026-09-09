@@ -18,6 +18,7 @@ import ssl
 import certifi
 import httpx
 
+from backend.app.core.config import USER_AGENT
 from backend.app.services.model_providers.makerworld.errors import MakerWorldUnavailableError
 
 # API base: ``api.bambulab.com/v1/design-service`` — the same Bambu Cloud
@@ -53,7 +54,7 @@ MAKERWORLD_CDN_HOSTS = ("makerworld.bblmw.com", "public-cdn.bblmw.com")
 # because MakerWorld's CSRF / origin-check middleware uses it on some
 # endpoints — that's distinct from client impersonation.
 _CLIENT_HEADERS = {
-    "User-Agent": "Bambuddy/1.0 (+https://github.com/maziggy/bambuddy)",
+    "User-Agent": USER_AGENT,
     "Accept": "text/html,application/json,*/*",
     "Accept-Language": "en-US,en;q=0.9",
     "Referer": "https://makerworld.com/",
