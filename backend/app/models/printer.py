@@ -33,6 +33,13 @@ class Printer(Base):
 
         return _provider_options.get_str(self.provider_options, "chamber_object")
 
+    @property
+    def transport(self) -> str | None:
+        """Klipper only (#2): how status arrives, also kept in provider_options."""
+        from backend.app.services import provider_options as _provider_options
+
+        return _provider_options.get_str(self.provider_options, "transport")
+
     model: Mapped[str | None] = mapped_column(String(50))
     location: Mapped[str | None] = mapped_column(String(100))  # Group/location name
     nozzle_count: Mapped[int] = mapped_column(default=1)  # 1 or 2, auto-detected from MQTT
