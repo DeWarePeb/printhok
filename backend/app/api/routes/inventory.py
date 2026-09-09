@@ -29,6 +29,7 @@ from backend.app.core.catalog_defaults import (
     color_key,
     default_colors,
 )
+from backend.app.core.config import USER_AGENT
 from backend.app.core.database import get_db, is_sqlite
 from backend.app.core.db_dialect import upsert_setting
 from backend.app.core.permissions import Permission
@@ -1434,7 +1435,7 @@ async def sync_from_filamentcolors(
             # outbound client (bambu_cloud, makerworld, firmware_check).
             async with httpx.AsyncClient(
                 timeout=120.0,
-                headers={"User-Agent": "Bambuddy/1.0 (+https://github.com/maziggy/bambuddy)"},
+                headers={"User-Agent": USER_AGENT},
             ) as client:
                 page = 1
                 while True:
