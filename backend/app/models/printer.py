@@ -23,6 +23,16 @@ class Printer(Base):
     api_url: Mapped[str | None] = mapped_column(String(500), nullable=True)  # Moonraker base URL
     auth_token: Mapped[str | None] = mapped_column(String(500), nullable=True)  # Moonraker API key
     provider_options: Mapped[str | None] = mapped_column(Text, nullable=True)  # JSON, provider-specific
+
+    @property
+    def chamber_object(self) -> str | None:
+        """Klipper only (A6): the object that reports the chamber, kept in
+        provider_options. A property so PrinterResponse reads it from the row
+        like any column (from_attributes)."""
+        from backend.app.services import provider_options as _provider_options
+
+        return _provider_options.get_str(self.provider_options, "chamber_object")
+
     model: Mapped[str | None] = mapped_column(String(50))
     location: Mapped[str | None] = mapped_column(String(100))  # Group/location name
     nozzle_count: Mapped[int] = mapped_column(default=1)  # 1 or 2, auto-detected from MQTT
