@@ -145,6 +145,10 @@ class PrinterBase(BaseModel):
     # MQTT/FTPS client, "klipper" talks to Moonraker over HTTP at api_url.
     provider: Literal["bambu", "klipper"] = "bambu"
     api_url: str | None = Field(default=None, max_length=500)
+    # Klipper only: which object reports the chamber, e.g. "temperature_sensor
+    # enclosure". None means guess from the usual names. Stored in
+    # provider_options, not a column of its own.
+    chamber_object: str | None = Field(default=None, max_length=120)
 
 
 def klipper_identity_from_url(api_url: str) -> tuple[str, str]:
@@ -220,6 +224,7 @@ class PrinterUpdate(IgnoresNullForRequiredColumns):
     access_code: str | None = None
     api_url: str | None = Field(default=None, max_length=500)  # Klipper: Moonraker base URL
     auth_token: str | None = Field(default=None, max_length=500)  # Klipper: Moonraker API key
+    chamber_object: str | None = Field(default=None, max_length=120)  # Klipper: chamber object name
     model: str | None = None
     location: str | None = None
     _location = field_validator("location")(normalize_location_name)
