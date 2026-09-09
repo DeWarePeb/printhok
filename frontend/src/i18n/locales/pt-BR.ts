@@ -1254,6 +1254,15 @@ export default {
     haToggleEntity: 'Alternar {{entity}}',
     noPrintersWithSmartPlugs: 'Nenhuma impressora com tomadas inteligentes',
     ungrouped: 'Sem grupo',
+    // Print button on a printer card: pick a file that is already in the
+    // library, instead of only being able to upload one.
+    printSource: {
+      title: 'Escolha um arquivo para imprimir',
+      hint: 'Imprimindo em {{printer}} — escolha um arquivo da sua biblioteca ou envie um novo',
+      empty: 'Nenhum arquivo fatiado na sua biblioteca',
+      noMatches: 'Nenhum arquivo corresponde à busca',
+      uploadInstead: 'Enviar arquivo',
+    },
   },
 
   // Archives page

@@ -1268,6 +1268,15 @@ export default {
     haToggleEntity: 'Перемкнути {{entity}}',
     noPrintersWithSmartPlugs: 'Немає принтерів із розумними розетками',
     ungrouped: 'Без групи',
+    // Print button on a printer card: pick a file that is already in the
+    // library, instead of only being able to upload one.
+    printSource: {
+      title: 'Виберіть файл для друку',
+      hint: 'Друк на {{printer}} — виберіть файл з бібліотеки або завантажте новий',
+      empty: 'У бібліотеці ще немає нарізаних файлів',
+      noMatches: 'Немає файлів, що відповідають пошуку',
+      uploadInstead: 'Завантажити файл',
+    },
   },
 
   // Archives page

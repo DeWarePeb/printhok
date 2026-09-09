@@ -1254,6 +1254,15 @@ export default {
     haToggleEntity: '{{entity}} aç/kapat',
     noPrintersWithSmartPlugs: 'Akıllı prizli yazıcı yok',
     ungrouped: 'Gruplanmamış',
+    // Print button on a printer card: pick a file that is already in the
+    // library, instead of only being able to upload one.
+    printSource: {
+      title: 'Yazdırılacak dosyayı seçin',
+      hint: '{{printer}} üzerinde yazdırma — kitaplığınızdan bir dosya seçin veya yeni bir dosya yükleyin',
+      empty: 'Kitaplığınızda henüz dilimlenmiş dosya yok',
+      noMatches: 'Aramayla eşleşen dosya yok',
+      uploadInstead: 'Dosya yükle',
+    },
   },
 
   // Arşivler sayfası

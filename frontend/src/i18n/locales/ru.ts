@@ -1221,6 +1221,15 @@ export default {
     haToggleEntity: 'Переключить {{entity}}',
     noPrintersWithSmartPlugs: 'Нет принтеров с умными розетками',
     ungrouped: 'Без группы',
+    // Print button on a printer card: pick a file that is already in the
+    // library, instead of only being able to upload one.
+    printSource: {
+      title: 'Выберите файл для печати',
+      hint: 'Печать на {{printer}} — выберите файл из библиотеки или загрузите новый',
+      empty: 'В библиотеке пока нет нарезанных файлов',
+      noMatches: 'Нет файлов, соответствующих запросу',
+      uploadInstead: 'Загрузить файл',
+    },
   },
   archives: {
     media: {
