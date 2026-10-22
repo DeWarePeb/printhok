@@ -15,6 +15,7 @@ export const BUSINESS_FLEET_THRESHOLD = 5;
 
 export type SponsorAudience = 'personal' | 'business';
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- upstream's signature, kept so callers and rebases stay unchanged
 export function fleetAudience(_printerCount: number): SponsorAudience {
   // Voron patch series: always 'personal' on this fork.
   //
@@ -35,6 +36,7 @@ export function fleetAudience(_printerCount: number): SponsorAudience {
 }
 
 /** Where the sponsor surfaces point. */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- upstream's signature, kept so callers and rebases stay unchanged
 export function sponsorHref(_audience: SponsorAudience, _from: string): string {
   // maziggy's GitHub sponsors page rather than bambuddy.cool.
   //
