@@ -36,6 +36,7 @@ from backend.app.models.pending_slot_assignment import (
 )
 from backend.app.models.printer import Printer
 from backend.app.models.spool import Spool
+from backend.app.models.supplier import SpoolSupplier
 from backend.app.services.spool_tag_matcher import get_spool_by_tag, is_valid_tag, link_tag_to_inventory_spool
 
 logger = logging.getLogger(__name__)
@@ -52,8 +53,13 @@ class PendingAssignmentError(ValueError):
 
 
 def _load_options():
+    # Everything SpoolResponse reads must be loaded here: the response is built
+    # outside the session, where a lazy load raises MissingGreenlet. Mirrors
+    # ``spool_response_loads`` in routes/inventory.py (upstream #2988).
+    spool = selectinload(PendingSlotAssignment.spool)
     return (
-        selectinload(PendingSlotAssignment.spool).selectinload(Spool.k_profiles),
+        spool.selectinload(Spool.k_profiles),
+        spool.selectinload(Spool.supplier_links).selectinload(SpoolSupplier.supplier),
         selectinload(PendingSlotAssignment.printer),
     )
 
