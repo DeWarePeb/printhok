@@ -87,7 +87,9 @@ def test_blank_configuration_is_no_configuration(configured):
 
 
 def test_load_of_a_normal_blob():
-    assert provider_options.load('{"chamber_object": "temperature_sensor x"}') == {"chamber_object": "temperature_sensor x"}
+    assert provider_options.load('{"chamber_object": "temperature_sensor x"}') == {
+        "chamber_object": "temperature_sensor x"
+    }
 
 
 @pytest.mark.parametrize("raw", [None, "", "not json", "[1,2]", '"a string"', "null"])

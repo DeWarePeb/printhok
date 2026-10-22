@@ -87,7 +87,9 @@ class FakeMoonraker:
             if body.get("method") == "printer.objects.subscribe":
                 self.subscribed = body["params"]["objects"]
                 await ws.send_str(
-                    json.dumps({"jsonrpc": "2.0", "id": body.get("id"), "result": {"status": self.snapshot, "eventtime": 1.0}})
+                    json.dumps(
+                        {"jsonrpc": "2.0", "id": body.get("id"), "result": {"status": self.snapshot, "eventtime": 1.0}}
+                    )
                 )
         return ws
 
