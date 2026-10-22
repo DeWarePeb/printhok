@@ -127,9 +127,7 @@ class TestMetricsAPI:
 
     @pytest.mark.asyncio
     @pytest.mark.integration
-    async def test_klipper_without_a_chamber_emits_no_chamber_series(
-        self, async_client: AsyncClient, printer_factory
-    ):
+    async def test_klipper_without_a_chamber_emits_no_chamber_series(self, async_client: AsyncClient, printer_factory):
         """A Klipper printer passes the model gate — the list is a list of Bambu
         models and a Voron will never be on it — so the gate cannot also stand in
         for "this machine has a chamber". Most Klipper printers have no chamber
@@ -166,9 +164,7 @@ class TestMetricsAPI:
 
     @pytest.mark.asyncio
     @pytest.mark.integration
-    async def test_a_bambu_model_without_a_chamber_is_still_skipped(
-        self, async_client: AsyncClient, printer_factory
-    ):
+    async def test_a_bambu_model_without_a_chamber_is_still_skipped(self, async_client: AsyncClient, printer_factory):
         """A P1P's invented chamber_temper must keep being dropped."""
         await async_client.put("/api/v1/settings/", json={"prometheus_enabled": True, "prometheus_token": ""})
         printer = await printer_factory(name="Mini", model="P1P")

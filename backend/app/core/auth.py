@@ -1046,6 +1046,8 @@ async def verify_media_token(token: str) -> str | None:
         if row is None:
             return None
         return row.username or ""
+
+
 async def verify_tv_token(token: str) -> bool:
     """Verify a TV / kiosk token (voron B10). Reusable — does not consume it.
 

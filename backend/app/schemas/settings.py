@@ -72,7 +72,9 @@ class AppSettings(BaseModel):
     pricing_labour_per_hour: float = Field(
         default=0.0, description="Labour charged per print hour, added to the unit cost before markup"
     )
-    pricing_markup: float = Field(default=2.5, description="Multiplier applied to the unit cost to reach the suggested price")
+    pricing_markup: float = Field(
+        default=2.5, description="Multiplier applied to the unit cost to reach the suggested price"
+    )
     pricing_floor: float = Field(default=0.0, description="Minimum selling price; a suggestion never lands below it")
 
     # Spoolman integration
