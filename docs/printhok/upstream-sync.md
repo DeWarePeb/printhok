@@ -60,7 +60,7 @@ git diff --stat <current-base>..upstream/main -- \
 
 The current base is recorded at the top of [`features.md`](features.md) and in
 [`../../NOTICE-modifications.md`](../../NOTICE-modifications.md); at the time of writing it is
-`9b2c49d8`.
+`98ecaf50` (since 2026-10-22; before that `9b2c49d8`).
 
 **Look at `upstream/dev`, not only at `upstream/main`.** This is the part that is easy to get wrong.
 Upstream develops on `dev` and moves `main` at release, so `main` can sit still for weeks while the
@@ -102,7 +102,7 @@ git checkout voron
 git rebase --onto upstream/main <current-base> voron
 ```
 
-Or onto a specific release tag: `git rebase --onto v1.2.6 9b2c49d8 voron`.
+Or onto a specific release tag: `git rebase --onto v1.2.6 98ecaf50 voron`.
 
 ### 3. Resolve
 
@@ -207,3 +207,31 @@ Run this before and after any sync. Every line should be true.
 - [ ] Every feature in `features.md` still has its commit in `git log <base>..voron`
 - [ ] `./test_backend.sh` and `./test_frontend.sh` are green on a Linux machine
 - [ ] `README.md`, `features.md` and `NOTICE-modifications.md` name the same base commit
+
+---
+
+## Sync log
+
+### 2026-10-22: `9b2c49d8` → `98ecaf50` (v1.2.5.7 + 5)
+
+Seven weeks and three upstream releases (v1.2.5.6, v1.2.5.7) in one go: 368 upstream commits, 811
+upstream files, 83 of them also touched by the fork. All 91 commits of the series replayed, none
+dropped. Upstream's README now names a **Notify!** provider, but only as a sponsor line: there is
+no provider code upstream, so B9 stays.
+
+What needed a hand, beyond locale files and import lines:
+
+- `routes/settings.py`: upstream replaced the inline boolean-key list with `_BOOL_SETTING_KEYS`;
+  the fork's `open_filament_database_enabled` and `pricing_enabled` go into that set now
+- `core/database.py`: the B8 migration call sits after upstream's new migrations, its helper after
+  upstream's `_migrate_confirm_prompt_body_template`
+- `utils/inventorySearch.ts`: upstream's `#id` exact lookup, resolved colour names, material number
+  and suppliers, combined with the fork's every-word-anywhere matching
+- `notification_service.py` / `main.py`: Notify dispatch and its scheduler next to upstream's new
+  photo attachments and Telegram reaction poller
+- `firmware.py`: the Klipper branch now runs after upstream's "checks disabled" gate
+- MakerWorld moved into `services/model_providers/makerworld/`; the fork's `USER_AGENT` is applied
+  in its `http.py`
+- `test_bed_jog.py` was rewritten upstream; its `printer_manager` mocks now set
+  `is_print_active = False` for the fork's jog guard (E2)
+- Upstream's `npm run build` no longer runs `tsc -b`; use `npm run typecheck` as the type gate

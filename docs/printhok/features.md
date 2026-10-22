@@ -4,7 +4,7 @@ Every change this fork makes to [maziggy/bambuddy](https://github.com/maziggy/ba
 for, which files carry it, and what is still open. This is the checklist for a rebase: after moving
 the series onto a new upstream base, everything below must still be true.
 
-Base: upstream `main` at `9b2c49d8`. Commits are given as they exist on `voron` today; a rebase
+Base: upstream `main` at `98ecaf50` (v1.2.5.7 + 5, since 2026-10-22). Commits are given as they exist on `voron` today; a rebase
 rewrites the SHAs but not the order or the subjects.
 
 **Legend:** ✅ done and in use · ⚠️ done with a known gap · ⬜ deliberately not done
