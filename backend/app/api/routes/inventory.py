@@ -73,10 +73,14 @@ from backend.app.schemas.supplier import (
     SupplierStats,
     SupplierUpdate,
 )
-from backend.app.services import filament_profile_default as profile_defaults, slot_unlink_grace, spool_swaps
+from backend.app.services import (
+    filament_profile_default as profile_defaults,
+    pending_slot_assignment as pending_slots,
+    slot_unlink_grace,
+    spool_swaps,
+)
 from backend.app.services.ams_assignment_lock import get_ams_assignment_lock, get_spool_move_lock
 from backend.app.services.ams_slot_presence import spool_present
-from backend.app.services import pending_slot_assignment as pending_slots
 from backend.app.services.location_service import (
     DUPLICATE_LOCATION_NAME,
     assign_location_name,
