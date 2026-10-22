@@ -26,10 +26,10 @@ from backend.app.models.notification import (
     TelegramPendingVerdict,
 )
 from backend.app.models.notification_template import NotificationTemplate
-from backend.app.services.print_confirmation import one_tap_url
-from backend.app.utils.notification_photos import save_notification_photo
 from backend.app.services.notify_live_activity_client import DEFAULT_NOTIFY_BASE_URL
 from backend.app.services.notify_live_activity_service import notify_live_activity_service
+from backend.app.services.print_confirmation import one_tap_url
+from backend.app.utils.notification_photos import save_notification_photo
 
 logger = logging.getLogger(__name__)
 

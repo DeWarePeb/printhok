@@ -58,9 +58,8 @@ from backend.app.schemas.supplier import (
     SupplierStats,
     SupplierUpdate,
 )
-from backend.app.services import slot_unlink_grace
+from backend.app.services import pending_slot_assignment as pending_slots, slot_unlink_grace
 from backend.app.services.ams_slot_presence import spool_present
-from backend.app.services import pending_slot_assignment as pending_slots
 from backend.app.services.location_service import (
     DUPLICATE_LOCATION_NAME,
     assign_location_name,

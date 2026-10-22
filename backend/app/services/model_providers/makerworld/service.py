@@ -30,7 +30,6 @@ from urllib.parse import urlparse
 
 import httpx
 
-from backend.app.core.config import USER_AGENT
 from backend.app.services.bambu_cloud import is_captcha_challenge, is_expiry_401
 from backend.app.services.model_providers.base import (
     ProviderDownload,
