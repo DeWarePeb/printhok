@@ -30,6 +30,8 @@ export default {
     logout: 'Logga ut',
     installApp: 'Installera app',
     installAppSuccess: 'Bambuddy installerades',
+    // Voron patch series (fork): Swedish for the fork's own keys
+    farm: 'Kontrollcenter',
   },
 
   // Common
@@ -309,6 +311,8 @@ export default {
       openCamWallPage: 'Öppna kameravägg som sida',
       cards: 'Kort',
       camWall: 'Kameravägg',
+      // Voron patch series (fork): Swedish for the fork's own keys
+      openTvPage: 'TV-läge',
     },
     camWall: {
       page: {
@@ -513,11 +517,21 @@ export default {
       unloadInitiated: 'Laddar ur filament…',
       failedToLoad: 'Kunde inte ladda filament',
       failedToUnload: 'Kunde inte ladda ur filament',
+      // Voron patch series (fork): Swedish for the fork's own keys
+      historyImported_one: '{{count}} utskrift importerad',
+      historyImported_other: '{{count}} utskrifter importerade',
+      historyNothingNew: 'Inga nya utskrifter att importera',
+      historyImportFailed: 'Kunde inte importera utskriftshistoriken',
     },
     // Connection status
     connection: {
       connected: 'Ansluten',
       offline: 'Offline',
+      // Voron patch series (fork): Swedish for the fork's own keys
+      klippyShutdown: 'Klipper avstängd',
+      klippyError: 'Klipper-fel',
+      klippyStartup: 'Klipper startar',
+      klippyDisconnected: 'Klipper körs inte',
     },
     plateStatus: {
       markCleared: 'Markera platta som tömd',
@@ -586,6 +600,27 @@ export default {
       fromPrinterSettings: 'Från skrivarens inställningar',
       modelOptional: 'Modell (valfritt)',
       saveChanges: 'Spara ändringar',
+      // Voron patch series (fork): Swedish for the fork's own keys
+      providerLabel: 'Skrivartyp',
+      providerBambu: 'Bambu Lab',
+      providerKlipper: 'Klipper (Moonraker)',
+      moonrakerUrl: 'Moonraker URL',
+      moonrakerUrlHelp: 'Adressen till Mainsail eller Fluidd, t.ex. http://voron.local eller http://192.168.1.50. Serienummer och IP härleds från den.',
+      moonrakerApiKey: 'Moonraker API-nyckel (valfri)',
+      chamberObject: 'Kammarsensor',
+      chamberObjectAuto: 'Automatisk',
+      chamberObjectPlaceholder: 'temperature_sensor chamber',
+      chamberObjectHelp: 'Vilket Klipper-objekt som rapporterar kammaren. Automatisk letar efter ett som heter chamber; välj ditt om det heter något annat.',
+      chamberObjectUsing: 'Automatisk hittade {{name}}.',
+      transport: 'Statusuppdateringar',
+      transportAuto: 'Pushade, med hämtning som reserv',
+      transportPoll: 'Endast hämtning',
+      transportHelp: 'Pushade uppdateringar kommer via Moonrakers WebSocket och når kortet på långt under en sekund. Hämtningen fortsätter i vilket fall, så välj endast hämtning bara om något mellan Bambuddy och skrivaren avvisar WebSocket-anslutningar.',
+      moonrakerApiKeyHelp: 'Behövs bara när Moonraker kräver autentisering för den här värden.',
+      klipperModelPlaceholder: 't.ex. Voron 2.4 350',
+      importHistory: 'Utskriftshistorik',
+      importHistoryButton: 'Importera från Moonraker',
+      importHistoryHelp: 'Lägger till varje jobb som Moonraker minns i arkivet, utan filer. Redan importerade jobb hoppas över, så det är säkert att köra igen.',
     },
     // Skip objects
     skipObjects: {
@@ -692,6 +727,8 @@ export default {
       customSubnetOption: 'Anpassat subnät...',
       customSubnetLabel: 'Anpassat subnät (CIDR)',
       customSubnetNote: 'Använd ett anpassat subnät om din skrivare är på ett annat nätverk än denna server. FTP (990) och MQTT (8883) portarna måste vara nåbara över routningsgränsen.',
+      // Voron patch series (fork): Swedish for the fork's own keys
+      scanKlipper: 'Sök efter Klipper-skrivare i nätverket',
     },
     // AMS Drying
     drying: {
@@ -904,6 +941,49 @@ export default {
     dropNotPrintable: 'Endast .gcode- och .gcode.3mf-filer kan skrivas ut',
     dropToPrint: 'Släpp för att skriva ut',
     dropToQueue: 'Skrivare upptagen',
+    // Voron patch series (fork): Swedish for the fork's own keys
+    tv: {
+      title: 'Utskriftsfarm',
+      backToApp: 'Tillbaka till Bambuddy',
+      tokenRejected: 'Den här TV-länken är inte längre giltig. Token kan ha gått ut eller återkallats.',
+      refreshInterval: 'Uppdatera',
+      everySeconds: 'var {{seconds}}:e sekund',
+      cameras: 'Kameror',
+      total: '{{count}} skrivare',
+      currentJob: 'Aktuellt jobb',
+      unnamedJob: 'Pågående utskrift',
+      progress: 'Utskriftsförlopp',
+      eta: 'Klar {{time}}',
+      idleHint: {
+        idle: 'Redo att skriva ut',
+        finished: 'Utskriften är klar, bädden är inte tömd än',
+        error: 'Behöver uppmärksamhet',
+        offline: 'Ingen anslutning',
+      },
+    },
+    console: {
+      title: 'Makron och konsol',
+      searchMacros: 'Sök makron',
+      noMacros: 'Den här skrivaren har inga makron',
+      emptyLog: 'Inget i skrivarens logg än',
+      placeholder: 'Skriv ett G-code-kommando',
+      send: 'Skicka',
+      printingWarning: 'En utskrift pågår. Allt som skickas härifrån når skrivaren mitt i jobbet — kryssa i för att skicka ändå.',
+      confirmRequired: 'En utskrift pågår — bekräfta ovan för att skicka ändå',
+      sendFailed: 'Skrivaren avvisade kommandot: {{error}}',
+      unavailable: 'Kunde inte nå skrivaren',
+    },
+    firmwareSystemPackages_one: 'system: {{count}} paketuppdatering',
+    firmwareSystemPackages_other: 'system: {{count}} paketuppdateringar',
+    printSource: {
+      title: 'Välj en fil att skriva ut',
+      hint: 'Skriver ut på {{printer}} — välj en fil från biblioteket eller ladda upp en ny',
+      empty: 'Inga slicade filer i biblioteket än',
+      noMatches: 'Inga filer matchar sökningen',
+      uploadInstead: 'Ladda upp en fil',
+      showOthers: 'Visa även filer som slicats för andra skrivare',
+      noneForThisPrinter: 'Inget i biblioteket är slicat för den här skrivaren',
+    },
   },
 
   // Archives page
@@ -1141,6 +1221,9 @@ export default {
       download: 'Ladda ner',
       edit: 'Redigera',
       delete: 'Ta bort',
+      // Voron patch series (fork): Swedish for the fork's own keys
+      priceTitle: 'Föreslaget pris. Kostnad {{cost}}, marginal {{margin}}.',
+      priceFloor: 'golv',
     },
     runLog: {
       title: 'Utskriftslogg',
@@ -3130,6 +3213,16 @@ export default {
         },
       },
     },
+    // Voron patch series (fork): Swedish for the fork's own keys
+    openFilamentDatabase: 'Sök spolar via Open Filament Database',
+    openFilamentDatabaseDesc: 'Lägger till en sökning i formuläret Lägg till spole som fyller i märke, material, färg, vikt och temperaturer från openfilamentdatabase.org. Bambuddy anropar den webbplatsen från backend när du använder den.',
+    pricingEnabled: 'Föreslaget försäljningspris',
+    pricingEnabledDescription: 'Visa vad en arkiverad utskrift borde säljas för, utifrån dess filament- och energikostnad. Skilt från fakturering, som debiterar utskrifter på ett kostnadsställe.',
+    pricingLabourPerHour: 'Arbete per utskriftstimme',
+    pricingMarkup: 'Påslag',
+    pricingFloor: 'Lägsta pris',
+    pricingReference: 'En typisk utskrift av dig kostar {{cost}} att göra, över {{samples}} utskrifter de senaste {{days}} dagarna.',
+    pricingReferenceEmpty: 'Inga prissatta utskrifter än, så det finns ingen typisk kostnad att jämföra ett påslag med.',
   },
 
   // Notifications (for push notifications)
@@ -3292,6 +3385,10 @@ errors: {
       filesDeleted: 'Tog bort {{count}} fil(er)',
       deleteFailed: 'Kunde inte ta bort: {{error}}',
     },
+    // Voron patch series (fork): Swedish for the fork's own keys
+    printOnPrinter: 'Starta på skrivaren',
+    printStarted: 'Utskriften startade på skrivaren',
+    printFailed: 'Kunde inte starta utskriften: {{error}}',
   },
 
   // Confirmations
@@ -5227,6 +5324,58 @@ errors: {
     noSpoolmanFilaments: 'Inga filament hittade i Spoolman-katalog',
     spoolmanFilamentColorSwatch: 'Filamentfärg',
     spoolmanCatalogLoadFailed: 'Kunde inte ladda Spoolman filamentkatalog',
+    // Voron patch series (fork): Swedish for the fork's own keys
+    openFilamentDatabase: {
+      title: 'Open Filament Database',
+      hint: 'Välj märke, material, filament och färg för att fylla i spolen. Alla fält går fortfarande att ändra.',
+      brandLabel: 'Märke',
+      brandPlaceholder: 'Sök märken i OFDB...',
+      brandLoadFailed: 'Kunde inte hämta märken från Open Filament Database',
+      noBrands: 'Inga märken hittades i Open Filament Database.',
+      materialLabel: 'Materialtyp',
+      materialLoadFailed: 'Kunde inte hämta materialen för det här märket',
+      noMaterials: 'Det här märket har inga material listade.',
+      filamentLabel: 'Filamenttyp',
+      filamentPlaceholder: 'Filtrera filament...',
+      searchFailed: 'Kunde inte hämta filamenten för det här märket och materialet',
+      noFilaments: 'Inga filament listade för det här märket och materialet.',
+      filamentLoadFailed: 'Kunde inte hämta filamentets detaljer',
+      noVariants: 'Det här filamentet har inga färger listade.',
+      variantLabel: 'Färg',
+      variantLoadFailed: 'Kunde inte hämta färgens detaljer',
+      applied: 'Ifyllt från Open Filament Database. Kontrollera fälten innan du sparar.',
+      materialCount: '{{count}} material',
+      filamentCount: '{{count}} filamenttyper',
+      variantCount: '{{count}} färg(er)',
+      sizeCount: '{{count}} storlek(ar)',
+    },
+    nextSlot: {
+      action: 'Tilldela till nästa laddade AMS-fack',
+      badge: 'Nästa fack på {{printer}}',
+      badgeTitle: 'Väntar på nästa laddade AMS-fack. Går ut {{expires}}.',
+      anyPrinter: 'valfri skrivare',
+      cancel: 'Avbryt tilldelning till nästa fack',
+      cancelled: 'Tilldelning till nästa fack avbruten',
+      cancelError: 'Kunde inte avbryta tilldelningen till nästa fack',
+      modalTitle: 'Tilldela till nästa laddade fack',
+      modalIntro: 'Ladda {{spool}} i ett ledigt AMS-fack på skrivaren nedan. I samma stund som skrivaren rapporterar det tilldelas facket den här spolen, filamentinställningar inräknade.',
+      printerLabel: 'Skrivare',
+      timeoutLabel: 'Vänta högst',
+      timeoutOptions: {
+        m15: '15 minuter',
+        m30: '30 minuter',
+        h2: '2 timmar',
+        h24: '24 timmar',
+      },
+      rfidNote: 'En Bambu Lab-spole vars RFID-tagg redan tillhör en annan spole i lagret behåller den posten; den här begäran väntar då på nästa fack.',
+      submit: 'Vänta på nästa fack',
+      submitting: 'Sparar...',
+      created: 'Väntar på nästa laddade fack på {{printer}}',
+      createError: 'Kunde inte skapa tilldelningen till nästa fack',
+      completedToast: 'Spolen tilldelad {{printer}} {{slot}}',
+      timedOutToast: 'En tilldelning till nästa fack gick ut innan en spole laddades',
+      fromSlotDialog: 'Nästa laddade fack i stället',
+    },
   },
 
   // Timelapse
@@ -5364,6 +5513,10 @@ errors: {
     noPrintableCostCenters: 'Inget aktivt kostnadsställe är tillgängligt för utskrift. Be en administratör att ge dig utskriftsåtkomst.',
     askForOutcome: 'Fråga efter resultat',
     askForOutcomeTitle: 'Fråga hur utskriften blev när den är klar',
+    // Voron patch series (fork): Swedish for the fork's own keys
+    jobName: 'Jobbnamn',
+    jobNamePlaceholder: 't.ex. Order 1234',
+    jobNameHint: 'Namnger filen som skickas till skrivaren, så att dess skärm visar detta i stället för modellnamnet.',
   },
 
   // Backup
@@ -6393,6 +6546,15 @@ errors: {
     connectionSuccess: 'Anslutning lyckades',
     noSwitchesInSwitchbar: 'Inga växlar i kontaktpanelen',
     enableSwitchbarHint: 'Aktivera "Visa i kontaktpanel" i Inställningar > Kontakter',
+    // Voron patch series (fork): Swedish for the fork's own keys
+    moonrakerDevice: 'Strömenhet',
+    moonrakerDeviceHelp: 'En [power]-enhet från skrivarens egen Moonraker. Adress och API-nyckel kommer från skrivaren, så om du ändrar dem fortsätter den här kontakten att fungera.',
+    moonrakerPickPrinter: 'Välj först en Klipper-skrivare nedan.',
+    moonrakerSelectDevice: 'Välj en enhet…',
+    moonrakerNoDevices: 'Den här skrivarens Moonraker har inga [power]-enheter konfigurerade.',
+    moonrakerDevicesFailed: 'Kunde inte läsa strömenheterna från Moonraker.',
+    moonrakerPrinterRequired: 'Välj en Klipper-skrivare för den här strömenheten',
+    moonrakerDeviceRequired: 'Välj en strömenhet',
   },
 
   // Notifications
@@ -6408,6 +6570,8 @@ errors: {
       webhook: 'Webhook',
       homeassistant: 'Home Assistant',
       bark: 'Bark',
+      // Voron patch series (fork): Swedish for the fork's own keys
+      notify: 'Notify',
     },
     // Provider descriptions
     providerDescriptions: {
@@ -6420,6 +6584,8 @@ errors: {
       webhook: 'Generisk HTTP POST till valfri URL',
       homeassistant: 'Permanenta notiser i Home Assistant-instrumentpanel',
       bark: 'iOS push-notiser via Bark (självhostbar)',
+      // Voron patch series (fork): Swedish for the fork's own keys
+      notify: 'iOS-pushnotiser via appen Notify, med en ruta för utskriftsförloppet i Dynamic Island',
     },
     // NotificationProviderCard
     lastSuccess: 'Senast: {{date}}',
@@ -6689,6 +6855,10 @@ errors: {
       saveSuccess: 'Notisinställningar sparade.',
       saveError: 'Kunde inte spara notisinställningar.',
     },
+    // Voron patch series (fork): Swedish for the fork's own keys
+    printAlmostDone: 'Nästan klar',
+    printAlmostDoneDescription: 'Meddela vid 97 % med en kamerabild, så att delarna kan tas av i samma stund som utskriften är klar',
+    printAlmostDoneHint: '(97 %, med kamerabild)',
   },
 
   // Rich Text Editor
@@ -7841,6 +8011,8 @@ errors: {
       camera_stream: 'Kameraström',
       camwall: 'Kameravägg',
       overlay: 'Strömningsöverlägg',
+      // Voron patch series (fork): Swedish for the fork's own keys
+      tv: 'TV / kioskläge',
     },
     title: 'Kamera-API-tokens',
     navTitle: 'Kamera-API-tokens',
@@ -7868,6 +8040,8 @@ errors: {
       submit: 'Skapa',
       hint:
         'Maximal livstid är 365 dagar. Token-värdet visas endast en gång vid skapande — kopiera det nu.',
+      // Voron patch series (fork): Swedish for the fork's own keys
+      hintTv: 'En TV-token öppnar /tv på en skärm utan inloggning — en väggskärm, en Pi i kioskläge. Den ser varje skrivares status, filen som skrivs ut, förloppet och den laddade spolen, plus deras kamerabilder. Den ser inte adresser eller åtkomstkoder.',
     },
     created: {
       camWallUrlTitle: 'Kameravägg-URL för denna display',
@@ -7881,6 +8055,9 @@ errors: {
         'Detta är det enda tillfället denna token kommer att visas. När du stänger denna dialogruta kan du aldrig visa den igen.',
       copy: 'Kopiera',
       dismiss: 'Jag har sparat den',
+      // Voron patch series (fork): Swedish for the fork's own keys
+      tvUrlTitle: 'TV-URL för den här skärmen',
+      tvUrlHint: 'Öppna den här på skärmen. Lägg till &cams=0 för att dölja kamerarutorna, eller &refresh=10 för att ändra hur ofta den hämtar. Alla som kan läsa URL:en kan titta på väggen, så behandla den som en nyckel — återkalla token för att stänga av skärmen.',
     },
     list: {
       scope: 'Omfång',
@@ -8023,5 +8200,94 @@ errors: {
     // Permissions
     noReadAccess: 'Du har inte behörighet att visa lagerprognoser.',
     noWriteAccess: 'Du har inte behörighet att modifiera prognosinställningar.',
+  },
+  // Voron patch series (fork): Swedish for the fork's own keys
+  alerts: {
+    title: 'Behöver uppmärksamhet',
+    maintenanceDue_one: '{{count}} underhållsuppgift förfaller',
+    maintenanceDue_other: '{{count}} underhållsuppgifter förfaller',
+    lowStock_one: '{{count}} spole håller på att ta slut',
+    lowStock_other: '{{count}} spolar håller på att ta slut',
+    printerFaults_one: '{{count}} skrivare rapporterar ett fel',
+    printerFaults_other: '{{count}} skrivare rapporterar ett fel',
+    openPrinters: 'Öppna Skrivare',
+    more: '+{{count}} till',
+    spoolLow: '{{spool}} ({{percent}}%)',
+    spoolLowOn: '{{spool}} ({{percent}}%, i {{printer}})',
+    openMaintenance: 'Öppna Underhåll',
+    openInventory: 'Öppna Lager',
+    dismiss: 'Dölj tills något ändras',
+  },
+  farm: {
+    title: 'Farmens kontrollcenter',
+    subtitle: 'Realtidsöversikt över din utskriftsverksamhet',
+    utilization: 'Flottans utnyttjande',
+    tvMode: 'TV-läge',
+    fleetStatus: 'Flottans status',
+    searchPrinters: 'Sök skrivare...',
+    groupFilter: 'Filtrera efter grupp',
+    allGroups: 'Alla grupper',
+    createGroup: 'Skapa grupp',
+    ungrouped: 'Ogrupperade',
+    noPrintersMatch: 'Inga skrivare matchar de aktuella filtren.',
+    activeProjects: 'Aktiva projekt',
+    viewAllProjects: 'Visa alla projekt',
+    noActiveProjects: 'Inga aktiva projekt följs just nu.',
+    totalCount: '{{count}} totalt',
+    onlineCount: '{{count}} uppkopplade',
+    offlineCount: '{{count}} frånkopplade',
+    allOperational: 'Alla system i drift',
+    needAttention_one: '{{count}} sak behöver uppmärksamhet',
+    needAttention_other: '{{count}} saker behöver uppmärksamhet',
+    noIssues: 'Inga aktiva problem',
+    openAlerts: 'Öppna larmlistan',
+    filamentStock: 'Filamentlager',
+    spoolsLow_one: '{{count}} spole med lågt lager',
+    spoolsLow_other: '{{count}} spolar med lågt lager',
+    maintenance: 'Underhåll',
+    maintenanceDue_one: '{{count}} underhållspunkt behöver uppmärksamhet',
+    maintenanceDue_other: '{{count}} underhållspunkter behöver uppmärksamhet',
+    state: {
+      printing: 'Skriver ut',
+      paused: 'Pausad',
+      idle: 'Ledig',
+      alert: 'Larm',
+      offline: 'Frånkopplad',
+    },
+    stats: {
+      printing: 'Skriver ut',
+      idle: 'Lediga',
+      paused: 'Pausade',
+      alerts: 'Larm',
+      partsToday: 'Delar i dag',
+      ofFleet: '{{percent}}% av flottan',
+      alertsSub: 'Skrivare, lager, underhåll',
+      queueTracked_one: '{{count}} köpost följs',
+      queueTracked_other: '{{count}} köposter följs',
+    },
+    project: {
+      queued: '{{count}} i kö',
+      failed: '{{count}} misslyckade',
+      complete: 'Klart',
+    },
+    alerts: {
+      title: 'Kontrollcentrets larm',
+      subtitle: 'Skrivare, filament och underhåll som behöver uppmärksamhet.',
+      empty: 'Inget behöver uppmärksamhet just nu.',
+      printerError: 'Skrivaren rapporterade ett fel',
+      printerPaused: 'Pausad - kan behöva en hand',
+      printerOffline: 'Frånkopplad eller onåbar',
+      spoolLow: '{{percent}}% filament kvar',
+      maintenance: '{{item}}',
+    },
+    groups: {
+      title: 'Skrivargrupper',
+      subtitle: 'Gruppera skrivare för att samla dem i kontrollcentret.',
+      nameLabel: 'Gruppnamn',
+      current: 'Befintliga grupper',
+      printerCount_one: '{{count}} skrivare',
+      printerCount_other: '{{count}} skrivare',
+      save: 'Spara grupp',
+    },
   },
 };
