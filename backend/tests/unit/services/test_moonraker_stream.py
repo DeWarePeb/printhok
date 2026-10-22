@@ -58,13 +58,19 @@ def test_parses_a_pushed_status_update():
 def test_parses_the_snapshot_that_answers_the_subscribe():
     """That reply is what seeds the cache; miss it and every later partial
     update merges into nothing."""
-    raw = json.dumps({"jsonrpc": "2.0", "id": 1, "result": {"status": {"toolhead": {"homed_axes": "xyz"}}, "eventtime": 1}})
+    raw = json.dumps(
+        {"jsonrpc": "2.0", "id": 1, "result": {"status": {"toolhead": {"homed_axes": "xyz"}}, "eventtime": 1}}
+    )
     assert parse_message(raw) == ("status", {"toolhead": {"homed_axes": "xyz"}})
 
 
 @pytest.mark.parametrize(
     ("method", "event"),
-    [("notify_klippy_ready", "ready"), ("notify_klippy_shutdown", "shutdown"), ("notify_klippy_disconnected", "disconnected")],
+    [
+        ("notify_klippy_ready", "ready"),
+        ("notify_klippy_shutdown", "shutdown"),
+        ("notify_klippy_disconnected", "disconnected"),
+    ],
 )
 def test_parses_klippy_lifecycle_notifications(method, event):
     raw = json.dumps({"jsonrpc": "2.0", "method": method, "params": []})

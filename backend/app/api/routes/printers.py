@@ -547,7 +547,9 @@ async def update_printer(
     # Folded into provider_options rather than set on the model: there is no
     # such column, and setattr would put it on the instance where it would be
     # silently dropped at commit.
-    option_updates = {key: (update_data.pop(key) or None) for key in ("chamber_object", "transport") if key in update_data}
+    option_updates = {
+        key: (update_data.pop(key) or None) for key in ("chamber_object", "transport") if key in update_data
+    }
     if option_updates:
         printer.provider_options = provider_options.merge(printer.provider_options, option_updates)
     ip_changed = "ip_address" in update_data and update_data["ip_address"] != printer.ip_address
@@ -596,7 +598,9 @@ async def update_printer(
     # keeps the old value until it is rebuilt. Without this the setting saves,
     # reads back correctly, and changes nothing until the next restart. They are
     # checked separately because they were popped out of `update_data` above.
-    if option_updates or any(k in update_data for k in ["ip_address", "access_code", "is_active", "api_url", "auth_token"]):
+    if option_updates or any(
+        k in update_data for k in ["ip_address", "access_code", "is_active", "api_url", "auth_token"]
+    ):
         printer_manager.disconnect_printer(printer_id)
         if printer.is_active:
             await printer_manager.connect_printer(printer)

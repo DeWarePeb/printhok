@@ -1282,11 +1282,7 @@ class MoonrakerClient:
         except Exception:  # noqa: BLE001 - descriptions are a nicety, the names are the feature
             help_text = {}
         described = {str(k).upper(): str(v) for k, v in help_text.items()} if isinstance(help_text, dict) else {}
-        return [
-            {"name": name, "description": described.get(name, "")}
-            for name in names
-            if not name.startswith("_")
-        ]
+        return [{"name": name, "description": described.get(name, "")} for name in names if not name.startswith("_")]
 
     def console_log(self, count: int = 100) -> list[dict[str, Any]]:
         """Recent commands and responses from Moonraker's own G-code store.

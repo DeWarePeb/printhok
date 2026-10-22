@@ -545,7 +545,11 @@ def test_list_macros_gives_the_command_name_klipper_answers_to():
 
 def test_list_macros_hides_the_internal_ones():
     client = MoonrakerClient("http://voron.test")
-    with patch.object(client, "_get", side_effect=lambda path, **_: {"printer/objects/list": _macro_objects(), "printer/gcode/help": {}}[path]):
+    with patch.object(
+        client,
+        "_get",
+        side_effect=lambda path, **_: {"printer/objects/list": _macro_objects(), "printer/gcode/help": {}}[path],
+    ):
         names = [m["name"] for m in client.list_macros()]
     # A leading underscore is Klipper's own convention for "half of another
     # macro" — it keeps them out of its help output, so they stay out here.
