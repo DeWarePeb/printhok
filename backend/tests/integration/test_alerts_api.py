@@ -66,7 +66,7 @@ class TestAlertsSummaryAPI:
     async def test_a_low_spool_names_the_printer_it_is_loaded_in(
         self, async_client: AsyncClient, printer_factory, db_session
     ):
-        """"Two spools running low" sends you to the Inventory page to work out
+        """ "Two spools running low" sends you to the Inventory page to work out
         where they are. Naming the printer means you already know whether it is
         the one you were about to start a job on."""
         printer = await printer_factory(name="Eddy")
