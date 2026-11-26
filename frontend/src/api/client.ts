@@ -508,7 +508,9 @@ export interface WLEDConnectionInfo {
   name: string | null;
   version: string | null;
 }
-export type PrinterProvider = 'bambu' | 'klipper';
+
+// 'prusalink' is a Prusa watched over PrusaLink: status and pause/stop, no dispatch.
+export type PrinterProvider = 'bambu' | 'klipper' | 'prusalink';
 
 export interface Printer {
   id: number;

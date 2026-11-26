@@ -57,8 +57,10 @@ from backend.app.schemas.printer import (
     WLEDPresetListRequest,
     WLEDPresetTestRequest,
     hms_error_responses,
+    http_identity_from_url,
     klipper_identity_from_url,
     normalize_moonraker_url,
+    normalize_prusalink_url,
 )
 from backend.app.services import camera_light as camera_light_service, drying_preflight, kprofile_drift, provider_options
 from backend.app.services.bambu_ftp import (
@@ -76,6 +78,7 @@ from backend.app.services.bambu_ftp import (
 from backend.app.services.hms_actions import HMSAction
 from backend.app.services.pause_eta import next_pause
 from backend.app.services.moonraker_client import MoonrakerClient, probe_moonraker
+from backend.app.services.prusalink_client import probe_prusalink
 from backend.app.services.print_storage import ftp_probe_paths, print_file_reachable_over_ftp
 from backend.app.services.printer_diagnostic import run_connection_diagnostic
 from backend.app.services.printer_file_cache import printer_file_cache
@@ -230,6 +233,17 @@ async def create_printer(
             printer_data.external_camera_snapshot_url = webcams[0].get("snapshot_url") or None
             printer_data.external_camera_type = "mjpeg"
             printer_data.external_camera_enabled = True
+    elif printer_data.provider == "prusalink":
+        # A Prusa: probe PrusaLink. It has no webcam list to prefill from.
+        test_result = await asyncio.to_thread(probe_prusalink, printer_data.api_url, printer_data.auth_token)
+        if not test_result.get("success"):
+            raise HTTPException(
+                status_code=400,
+                detail={
+                    "code": "printer_connection_failed",
+                    "message": f"{test_result.get('message')} The printer was not added.",
+                },
+            )
     else:
         test_result = await printer_manager.test_connection(
             ip_address=printer_data.ip_address,
@@ -557,14 +571,19 @@ async def update_printer(
     for field, value in update_data.items():
         setattr(printer, field, value)
 
-    if getattr(printer, "provider", "bambu") == "klipper" and "api_url" in update_data and printer.api_url:
+    if (
+        getattr(printer, "provider", "bambu") in ("klipper", "prusalink")
+        and "api_url" in update_data
+        and printer.api_url
+    ):
         # Voron patch series: ip_address mirrors the Moonraker host (used for
         # the card, discovery dedupe and the external camera default). The URL
         # itself arrives normalized and SSRF-checked from PrinterUpdate (A0),
         # which is why the scheme prefixing that used to sit here is gone —
         # doing it after validation meant the guard could be walked around by
         # editing a printer instead of creating one.
-        printer.ip_address = klipper_identity_from_url(printer.api_url)[1]
+        # A Prusa over PrusaLink mirrors its host the same way.
+        printer.ip_address = http_identity_from_url(printer.provider, printer.api_url)[1]
 
     await db.commit()
     await db.refresh(printer)
@@ -1218,6 +1237,13 @@ async def test_printer_connection(
         except ValueError as e:
             raise HTTPException(400, str(e)) from e
         return await asyncio.to_thread(probe_moonraker, target, auth_token)
+    if provider == "prusalink":
+        # Same guard, for the same reason: the probe's answer goes back to the caller.
+        try:
+            target = normalize_prusalink_url(api_url or ip_address)
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+        return await asyncio.to_thread(probe_prusalink, target, auth_token)
     result = await printer_manager.test_connection(
         ip_address=ip_address,
         serial_number=serial_number,
@@ -1807,6 +1833,10 @@ async def list_printer_files(
     """List files on the printer at the specified path."""
     printer = await _load_printer_or_404(printer_id)
 
+    if getattr(printer, "provider", "bambu") == "prusalink":
+        # No file manager for a Prusa yet, and never FTPS: an empty folder, not an error.
+        return {"path": path, "files": [], "warnings": []}
+
     if getattr(printer, "provider", "bambu") == "klipper":
         # Voron patch series: Moonraker's gcodes root instead of FTPS.
         client = printer_manager.get_client(printer_id)
@@ -1855,6 +1885,9 @@ async def download_printer_file(
 ):
     """Download a file from the printer."""
     printer = await _load_printer_or_404(printer_id)
+
+    if getattr(printer, "provider", "bambu") == "prusalink":
+        raise HTTPException(400, "The file manager is not available for PrusaLink printers yet")
 
     if getattr(printer, "provider", "bambu") == "klipper":
         # Voron patch series: stream the file straight out of Moonraker.
@@ -2389,6 +2422,9 @@ async def delete_printer_file(
     """Delete a file from the printer."""
     printer = await _load_printer_or_404(printer_id)
 
+    if getattr(printer, "provider", "bambu") == "prusalink":
+        raise HTTPException(400, "The file manager is not available for PrusaLink printers yet")
+
     if getattr(printer, "provider", "bambu") == "klipper":
         # Voron patch series: Moonraker delete instead of FTPS.
         client = printer_manager.get_client(printer_id)
@@ -2582,7 +2618,7 @@ async def get_printer_storage(
     """Get storage information from the printer."""
     printer = await _load_printer_or_404(printer_id)
 
-    if getattr(printer, "provider", "bambu") == "klipper":
+    if getattr(printer, "provider", "bambu") in ("klipper", "prusalink"):
         client = printer_manager.get_client(printer_id)
         if client is None:
             return {"used_bytes": None, "free_bytes": None}
@@ -4651,7 +4687,9 @@ async def get_printable_objects(
     # `exclude_object` Klipper object, refreshed on every poll. There is nothing
     # to reload, and the fallbacks below would reach for a 3MF over FTPS that a
     # Klipper printer neither has nor serves.
-    is_klipper = getattr(printer, "provider", "bambu") == "klipper"
+    # A Prusa over PrusaLink reports no objects at all, and has no FTPS to
+    # fetch a 3MF from either, so it takes the same exit.
+    is_klipper = getattr(printer, "provider", "bambu") in ("klipper", "prusalink")
 
     # Reload objects from 3MF if requested or no objects loaded
     if not is_klipper and (reload or not client.state.printable_objects):

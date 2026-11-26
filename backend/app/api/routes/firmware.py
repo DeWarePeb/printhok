@@ -96,6 +96,30 @@ async def _reject_klipper(printer_id: int, db: AsyncSession) -> None:
             status_code=400,
             detail="Klipper printers update through Moonraker, not through Bambu firmware upload",
         )
+    if printer is not None and getattr(printer, "provider", "bambu") == "prusalink":
+        raise HTTPException(
+            status_code=400,
+            detail="Prusa printers are updated from the printer itself, not through Bambu firmware upload",
+        )
+
+
+def _prusalink_update_info(printer) -> FirmwareUpdateInfo:
+    """Firmware row for a Prusa: the version it reports, and no claim beyond that.
+
+    PrusaLink says what is installed, not what is current, and Bambu Lab's
+    firmware page knows nothing about a Core One — so this answers the installed
+    version and "no update known" rather than asking the Bambu check about it.
+    """
+    client = printer_manager.get_client(printer.id)
+    current = client.state.firmware_version if client and client.state else None
+    return FirmwareUpdateInfo(
+        printer_id=printer.id,
+        printer_name=printer.name,
+        model=printer.model or "Prusa",
+        current_version=current,
+        latest_version=None,
+        update_available=False,
+    )
 
 
 async def _klipper_update_info(printer) -> FirmwareUpdateInfo:
@@ -203,6 +227,9 @@ async def check_firmware_updates(
                 updates_available += 1
             updates.append(info)
             continue
+        if getattr(printer, "provider", "bambu") == "prusalink":
+            updates.append(_prusalink_update_info(printer))
+            continue
 
         # Get current firmware version from MQTT state
         current_version = None
@@ -262,6 +289,8 @@ async def _printer_update_info(firmware_service, printer: Printer) -> FirmwareUp
     # Voron patch series (C6): Klipper printers are asked their own Moonraker.
     if getattr(printer, "provider", "bambu") == "klipper":
         return await _klipper_update_info(printer)
+    if getattr(printer, "provider", "bambu") == "prusalink":
+        return _prusalink_update_info(printer)
 
     current_version = _current_version(printer.id)
 

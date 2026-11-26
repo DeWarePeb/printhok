@@ -36,6 +36,22 @@ Printers with `provider = "klipper"` are driven over Moonraker instead of Bambu'
   manager over Moonraker with "start on printer".
 - Translation keys for the above in all fourteen locales.
 
+### PrusaLink (fork-original)
+
+Printers with `provider = "prusalink"` are watched over a Prusa's PrusaLink HTTP API: status,
+pause/resume/stop and an archive with the print file, but no upload or dispatch.
+
+- **New:** `backend/app/services/prusalink_client.py` — a PrusaLink-backed client with the same
+  duck-typed surface, polling `/api/v1/status`.
+- **New:** `backend/app/services/prusalink_archive.py` — fetches the file being printed back from
+  the printer for the archive.
+- **New:** `backend/app/services/bgcode_metadata.py` — reads print time and filament out of the
+  metadata blocks of a binary G-code (`.bgcode`) file.
+- **Modified hooks:** `backend/app/services/printer_manager.py`, `print_scheduler.py`,
+  `usage_tracker.py`, `gcode_metadata.py`, `backend/app/api/routes/printers.py`, `firmware.py`,
+  `backend/app/schemas/printer.py`, `backend/app/main.py`.
+- **Frontend:** a third printer type with a PrusaLink URL and API key, and a PrusaLink badge.
+
 ## 2. Features ported from vmhomelab/printbuddy
 
 [vmhomelab/printbuddy](https://github.com/vmhomelab/printbuddy) is itself an AGPL-3.0 fork of

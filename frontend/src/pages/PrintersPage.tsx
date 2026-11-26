@@ -4076,6 +4076,14 @@ function PrinterCard({
                       Klipper
                     </span>
                   )}
+                  {printer.provider === 'prusalink' && (
+                    <span
+                      className="ml-1.5 px-1.5 py-0.5 rounded text-[10px] uppercase tracking-wider bg-bambu-dark-tertiary text-bambu-gray align-middle"
+                      title={printer.api_url || 'PrusaLink'}
+                    >
+                      PrusaLink
+                    </span>
+                  )}
                   {/* Nozzle Info - only in expanded. Every fitted size, not
                       just nozzles[0]: the array is indexed by extruder, so on a
                       dual-nozzle machine with two sizes fitted showing the
@@ -4147,7 +4155,7 @@ function PrinterCard({
                 </p>
               )}
               {/* Run connection diagnostic — offered when the printer is offline, NOT in maintenance */}
-              {printer.is_active !== false && !status?.connected && printer.provider !== 'klipper' && (
+              {printer.is_active !== false && !status?.connected && printer.provider !== 'klipper' && printer.provider !== 'prusalink' && (
                 <button
                   onClick={() => setShowDiagnostic(true)}
                   className="flex items-center gap-1 px-2 py-1 rounded-full text-xs cursor-pointer bg-bambu-dark-tertiary text-bambu-gray hover:text-white transition-colors"
@@ -8103,9 +8111,10 @@ export function AddPrinterModal({
 
   const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (form.provider === 'klipper') {
+    if (form.provider === 'klipper' || form.provider === 'prusalink') {
       // Voron patch series: the MQTT/FTPS diagnostic does not apply; the
-      // backend probes Moonraker itself and derives serial/IP from the URL.
+      // backend probes Moonraker (or PrusaLink) itself and derives serial/IP
+      // from the URL.
       onAdd({
         ...form,
         api_url: (form.api_url || '').trim(),
@@ -8410,15 +8419,19 @@ export function AddPrinterModal({
           <form onSubmit={handleAddSubmit} className="space-y-4">
             <div>
               <label className="block text-sm text-bambu-gray mb-1">{t('printers.modal.providerLabel')}</label>
-              <div className="grid grid-cols-2 gap-2">
-                {(['bambu', 'klipper'] as const).map((p) => (
+              <div className="grid grid-cols-3 gap-2">
+                {(['bambu', 'klipper', 'prusalink'] as const).map((p) => (
                   <button
                     key={p}
                     type="button"
                     onClick={() => setForm({ ...form, provider: p })}
                     className={`px-3 py-2 rounded-lg border text-sm transition-colors ${form.provider === p ? 'border-bambu-green text-white bg-bambu-dark' : 'border-bambu-dark-tertiary text-bambu-gray bg-bambu-dark hover:text-white'}`}
                   >
-                    {p === 'bambu' ? t('printers.modal.providerBambu') : t('printers.modal.providerKlipper')}
+                    {p === 'bambu'
+                      ? t('printers.modal.providerBambu')
+                      : p === 'klipper'
+                        ? t('printers.modal.providerKlipper')
+                        : t('printers.modal.providerPrusaLink')}
                   </button>
                 ))}
               </div>
@@ -8434,7 +8447,46 @@ export function AddPrinterModal({
                 placeholder={t('printers.modal.myPrinter')}
               />
             </div>
-            {form.provider === 'klipper' ? (
+            {form.provider === 'prusalink' ? (
+              <>
+                {/* A Prusa over PrusaLink: the address and the API key from the
+                    printer's own network settings. Unlike Moonraker's, the key
+                    is not optional — PrusaLink answers nothing without it. */}
+                <div>
+                  <label className="block text-sm text-bambu-gray mb-1">{t('printers.modal.prusalinkUrl')}</label>
+                  <input
+                    type="text"
+                    required
+                    className="w-full px-3 py-2 bg-bambu-dark border border-bambu-dark-tertiary rounded-lg text-white focus:border-bambu-green focus:outline-none"
+                    value={form.api_url || ''}
+                    onChange={(e) => setForm({ ...form, api_url: e.target.value })}
+                    placeholder="http://192.168.1.60"
+                  />
+                  <p className="text-xs text-bambu-gray mt-1">{t('printers.modal.prusalinkUrlHelp')}</p>
+                </div>
+                <div>
+                  <label className="block text-sm text-bambu-gray mb-1">{t('printers.modal.prusalinkApiKey')}</label>
+                  <input
+                    type="password"
+                    required
+                    className="w-full px-3 py-2 bg-bambu-dark border border-bambu-dark-tertiary rounded-lg text-white focus:border-bambu-green focus:outline-none"
+                    value={form.auth_token || ''}
+                    onChange={(e) => setForm({ ...form, auth_token: e.target.value })}
+                  />
+                  <p className="text-xs text-bambu-gray mt-1">{t('printers.modal.prusalinkApiKeyHelp')}</p>
+                </div>
+                <div>
+                  <label className="block text-sm text-bambu-gray mb-1">{t('printers.model')}</label>
+                  <input
+                    type="text"
+                    className="w-full px-3 py-2 bg-bambu-dark border border-bambu-dark-tertiary rounded-lg text-white focus:border-bambu-green focus:outline-none"
+                    value={form.model || ''}
+                    onChange={(e) => setForm({ ...form, model: e.target.value })}
+                    placeholder={t('printers.modal.prusalinkModelPlaceholder')}
+                  />
+                </div>
+              </>
+            ) : form.provider === 'klipper' ? (
               <>
                 <div>
                   <label className="block text-sm text-bambu-gray mb-1">{t('printers.modal.moonrakerUrl')}</label>
@@ -9049,12 +9101,19 @@ function EditPrinterModal({
         data.auth_token = form.auth_token;
       }
     }
+    if (printer.provider === 'prusalink') {
+      data.api_url = form.api_url.trim();
+      delete data.ip_address;  // derived server-side from api_url
+      if (form.auth_token) {
+        data.auth_token = form.auth_token;
+      }
+    }
     updateMutation.mutate(data);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (printer.provider === 'klipper') {
+    if (printer.provider === 'klipper' || printer.provider === 'prusalink') {
       doSave();
       return;
     }
@@ -9097,7 +9156,42 @@ function EditPrinterModal({
                 placeholder={t('printers.modal.myPrinter')}
               />
             </div>
-            {printer.provider === 'klipper' ? (
+            {printer.provider === 'prusalink' ? (
+              <>
+                <div>
+                  <label className="block text-sm text-bambu-gray mb-1">{t('printers.modal.prusalinkUrl')}</label>
+                  <input
+                    type="text"
+                    required
+                    className="w-full px-3 py-2 bg-bambu-dark border border-bambu-dark-tertiary rounded-lg text-white focus:border-bambu-green focus:outline-none"
+                    value={form.api_url}
+                    onChange={(e) => setForm({ ...form, api_url: e.target.value })}
+                    placeholder="http://192.168.1.60"
+                  />
+                  <p className="text-xs text-bambu-gray mt-1">{t('printers.modal.prusalinkUrlHelp')}</p>
+                </div>
+                <div>
+                  <label className="block text-sm text-bambu-gray mb-1">{t('printers.modal.prusalinkApiKey')}</label>
+                  <input
+                    type="password"
+                    className="w-full px-3 py-2 bg-bambu-dark border border-bambu-dark-tertiary rounded-lg text-white focus:border-bambu-green focus:outline-none"
+                    value={form.auth_token}
+                    onChange={(e) => setForm({ ...form, auth_token: e.target.value })}
+                    placeholder={t('printers.accessCodePlaceholder')}
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm text-bambu-gray mb-1">{t('printers.model')}</label>
+                  <input
+                    type="text"
+                    className="w-full px-3 py-2 bg-bambu-dark border border-bambu-dark-tertiary rounded-lg text-white focus:border-bambu-green focus:outline-none"
+                    value={form.model}
+                    onChange={(e) => setForm({ ...form, model: e.target.value })}
+                    placeholder={t('printers.modal.prusalinkModelPlaceholder')}
+                  />
+                </div>
+              </>
+            ) : printer.provider === 'klipper' ? (
               <>
                 <div>
                   <label className="block text-sm text-bambu-gray mb-1">{t('printers.modal.moonrakerUrl')}</label>

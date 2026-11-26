@@ -71,8 +71,16 @@ def parse_gcode_metadata(path: Path) -> dict[str, Any]:
                 tail = b""
     except OSError:
         return {}
-    text = (head + b"\n" + tail).decode("utf-8", errors="replace")
+    return parse_gcode_metadata_text((head + b"\n" + tail).decode("utf-8", errors="replace"))
 
+
+def parse_gcode_metadata_text(text: str) -> dict[str, Any]:
+    """The same keys from slicer comments that are already in memory.
+
+    Split out for binary G-code: a ``.bgcode`` keeps these values in metadata
+    blocks instead of ``;`` comments, and ``services/bgcode_metadata.py``
+    rewrites them as comment lines so one parser serves both.
+    """
     meta: dict[str, Any] = {}
 
     for pat in _TIME_LINES:

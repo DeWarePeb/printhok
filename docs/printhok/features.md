@@ -626,8 +626,10 @@ instead of our two-second poll, and DNS-rebinding protection on `api_url`. Writt
 
 ## Part D — deliberately not ported
 
-Other printer brands (Prusa Link/Connect, Elegoo SDCP, Creality CFS, Snapmaker U1) — every extra
-provider doubles the conflict surface, and the fork's whole design is one non-Bambu transport. Panda
+Other printer brands (Prusa Connect, Elegoo SDCP, Creality CFS, Snapmaker U1) — every extra
+provider doubles the conflict surface, and the fork's whole design is one non-Bambu transport.
+PrusaLink was on this list and came off it when a Core One joined the shop: see F1, which is
+deliberately the watching half only, for exactly the reason given here. Panda
 Breath. Printbuddy's staging, batch review, production plans and alert groups — all aimed at
 twenty-plus printers. Its Dispatch Suggestions panel, which only restated counts B4 already shows.
 The Docker self-update sidecar, which upstream already covers with in-app updates.
@@ -755,6 +757,66 @@ needs. They derive it from `GITHUB_REPO` now.
 **Guard against upstream drift:** `GITHUB_REPO` is pinned by
 `test_the_updater_points_at_the_fork_not_upstream`. If a rebase ever takes upstream's value back,
 that test is the thing that says so.
+
+## Part F — PrusaLink (fork-original)
+
+### F1 · A Prusa is watched over PrusaLink ⚠️ not yet run against a printer
+
+A third `provider`, `"prusalink"`, next to `bambu` and `klipper`. It exists because the shop
+now has a Prusa Core One and its prints were missing from the archive, the costs and the
+failure rate — Home Assistant read the printer directly and Printhok never saw it.
+
+**What it does.** `services/prusalink_client.py` is duck-typed against `BambuMQTTClient`
+exactly as `MoonrakerClient` is, and polls `/api/v1/status` every three seconds with the
+printer's `X-Api-Key`. The card shows state, progress, time left, nozzle and bed; pause,
+resume and stop work (PrusaLink addresses them by job id). A print start creates the same
+fallback archive a Klipper print gets, and `services/prusalink_archive.py` fetches the file
+back over HTTP so the archive has print time and filament, which is what the cost figures
+and the spool booking are computed from. One external spool slot, as on a Klipper printer
+without an MMU.
+
+**Binary G-code.** A Core One is fed `.bgcode` unless the slicer is told otherwise, and the
+values `gcode_metadata` reads from `;` comments are in metadata blocks there instead.
+`services/bgcode_metadata.py` walks those blocks — they all precede the first G-code block,
+so the bulk of the file is never read — and rewrites them as comment lines for the existing
+parser, which was split into a file half and a text half for this. One parser, two formats.
+
+**What it does not do, on purpose.** No upload, no start, no queue: the scheduler fails an
+item aimed at a PrusaLink printer with that reason rather than falling through to Bambu
+FTPS. PrusaLink *can* upload and start, so this is a scope line, not a limit of the
+printer; it is the half that would double the dispatch code, and it waits until the
+watching half has run on a real machine. No file manager either (the listing answers an
+empty folder).
+
+**What PrusaLink cannot do at all.** G-code, temperature and fan targets, homing and
+jogging, the light, layers, chamber temperature, objects to skip. Those methods answer
+`False` through the same `__getattr__` fall-through the Moonraker client uses. `fan_print`
+is an RPM and is not shown as a percentage it is not.
+
+**States.** `PRINTING`, `PAUSED`, `FINISHED`, `IDLE` and `READY` map directly. `BUSY` and
+`ATTENTION` depend on whether a job is on the printer: with one they are running and
+paused (heating before the first layer; a filament runout), without one the printer is
+idle. `STOPPED` ends a print as **aborted**, not failed — someone pressed stop — so only
+`ERROR` counts toward the failure rate. This differs from the Klipper path, where Moonraker
+reports both as one state.
+
+**Identity.** `PRUSALINK-<host>`, derived from the URL like `KLIPPER-<host>`, and the URL
+goes through the same LAN-tier SSRF guard (A14). The API key is required on create: without
+it PrusaLink answers nothing.
+
+**Not verified.** Written from the PrusaLink v1 API as the Buddy firmware serves it and
+covered by unit tests against canned answers; it has not been pointed at a printer. The
+things most likely to differ on a real machine are the shape of `/api/v1/job`'s `file`
+block (the download reference and the long file name) and whether the firmware reports
+`BUSY` during a print's warm-up. Both degrade to a card without a file name and an archive
+without a file, not to an error.
+
+Files: `services/prusalink_client.py`, `prusalink_archive.py`, `bgcode_metadata.py` (new);
+hooks in `printer_manager.py`, `schemas/printer.py`, `routes/printers.py`, `routes/firmware.py`,
+`main.py`, `print_scheduler.py`, `usage_tracker.py`, `gcode_metadata.py`; frontend
+`PrintersPage.tsx`, `api/client.ts`, `utils/tvMode.ts` and six keys in all fifteen locales.
+
+---
 
 ## Open items
 

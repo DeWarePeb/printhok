@@ -6174,6 +6174,9 @@ async def on_print_start(printer_id: int, data: dict):
             # Queue-dispatched prints already carry their archive (expected
             # print); anything else gets the fallback archive below.
             storage = StorageVerdict(reachable=False, reason="klipper printer: no FTPS file service")
+        elif printer is not None and getattr(printer, "provider", "bambu") == "prusalink":
+            # Nor has a Prusa over PrusaLink; its file is fetched over HTTP below.
+            storage = StorageVerdict(reachable=False, reason="prusalink printer: no FTPS file service")
 
         # Set when a lookup is abandoned because the printer's FTPS cool-off is
         # running rather than because the file is somewhere unreachable. The
@@ -6738,6 +6741,15 @@ async def on_print_start(printer_id: int, data: dict):
                         attach_gcode_to_archive(printer_manager, printer_id, fallback_archive.id, filename),
                         name=f"klipper-archive-{fallback_archive.id}",
                     )
+                elif printer is not None and getattr(printer, "provider", "bambu") == "prusalink":
+                    # A Prusa: fetch the file being printed back over PrusaLink,
+                    # for the same reason — print time and filament for the costs.
+                    from backend.app.services.prusalink_archive import attach_print_file_to_archive
+
+                    spawn_background_task(
+                        attach_print_file_to_archive(printer_manager, printer_id, fallback_archive.id),
+                        name=f"prusalink-archive-{fallback_archive.id}",
+                    )
 
                 if await _drop_archive_of_deleted_printer(db, printer_id, fallback_archive.id):
                     return
@@ -7178,6 +7190,9 @@ async def _list_timelapse_videos(printer) -> tuple[list[dict], str | None]:
     # — is transport-agnostic and stays exactly as it is.
     if klipper_timelapse.is_klipper(printer):
         return await klipper_timelapse.list_videos(printer), "timelapse"
+    if getattr(printer, "provider", "bambu") == "prusalink":
+        # PrusaLink records no timelapse and serves no FTPS to look for one on.
+        return [], "timelapse"
 
     # No card in the slot means no /timelapse to walk — four connections that
     # can only fail, on a path whose failures are swallowed and so would go on
