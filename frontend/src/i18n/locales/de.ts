@@ -731,7 +731,6 @@ export default {
       transportHelp: 'Push-Aktualisierungen kommen über den WebSocket von Moonraker und erreichen die Karte in deutlich unter einer Sekunde. Abgefragt wird ohnehin weiterhin; wählen Sie nur Abfrage, wenn etwas zwischen Bambuddy und dem Drucker WebSocket-Verbindungen ablehnt.',
       moonrakerApiKeyHelp: 'Nur nötig, wenn Moonraker für diesen Host eine Authentifizierung verlangt.',
       klipperModelPlaceholder: 'z. B. Voron 2.4 350',
-      providerPrusaLink: 'PrusaLink',
       prusalinkUrl: 'PrusaLink-URL',
       prusalinkUrlHelp: 'Die Adresse des Druckers im Netzwerk, z. B. http://192.168.1.60. Seriennummer und IP werden daraus abgeleitet.',
       prusalinkApiKey: 'PrusaLink-API-Schlüssel',

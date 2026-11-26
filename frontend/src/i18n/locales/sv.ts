@@ -692,7 +692,6 @@ export default {
       transportHelp: 'Pushade uppdateringar kommer via Moonrakers WebSocket och når kortet på långt under en sekund. Hämtningen fortsätter i vilket fall, så välj endast hämtning bara om något mellan Bambuddy och skrivaren avvisar WebSocket-anslutningar.',
       moonrakerApiKeyHelp: 'Behövs bara när Moonraker kräver autentisering för den här värden.',
       klipperModelPlaceholder: 't.ex. Voron 2.4 350',
-      providerPrusaLink: 'PrusaLink',
       prusalinkUrl: 'PrusaLink-URL',
       prusalinkUrlHelp: 'Skrivarens adress i ditt nätverk, t.ex. http://192.168.1.60. Serienummer och IP härleds från den.',
       prusalinkApiKey: 'PrusaLink API-nyckel',

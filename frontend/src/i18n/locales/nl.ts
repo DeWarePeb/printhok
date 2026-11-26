@@ -735,7 +735,6 @@ export default {
       transportHelp: 'Push-updates komen via de WebSocket van Moonraker en staan binnen een fractie van een seconde op de kaart. Er wordt hoe dan ook doorgepolld; kies alleen polling als iets tussen Bambuddy en de printer WebSocket-verbindingen weigert.',
       moonrakerApiKeyHelp: 'Alleen nodig als Moonraker voor deze host authenticatie vereist.',
       klipperModelPlaceholder: 'bijv. Voron 2.4 350',
-      providerPrusaLink: 'PrusaLink',
       prusalinkUrl: 'PrusaLink-URL',
       prusalinkUrlHelp: 'Het adres van de printer in je netwerk, bijv. http://192.168.1.60. Serienummer en IP worden daaruit afgeleid.',
       prusalinkApiKey: 'PrusaLink API-sleutel',

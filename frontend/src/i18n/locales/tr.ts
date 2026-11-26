@@ -731,7 +731,6 @@ export default {
       transportHelp: "Anlık güncellemeler Moonraker'ın WebSocket bağlantısıyla gelir ve karta bir saniyenin çok altında ulaşır. Yoklama her durumda sürer; yalnızca yoklamayı, Bambuddy ile yazıcı arasındaki bir şey WebSocket bağlantılarını engelliyorsa seçin.",
       moonrakerApiKeyHelp: 'Yalnızca Moonraker bu ana bilgisayar için kimlik doğrulaması istiyorsa gereklidir.',
       klipperModelPlaceholder: 'örn. Voron 2.4 350',
-      providerPrusaLink: 'PrusaLink',
       prusalinkUrl: 'PrusaLink URL\'si',
       prusalinkUrlHelp: 'Yazıcının ağınızdaki adresi, örn. http://192.168.1.60. Seri numarası ve IP buradan türetilir.',
       prusalinkApiKey: 'PrusaLink API anahtarı',
