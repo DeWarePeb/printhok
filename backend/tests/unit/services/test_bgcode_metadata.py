@@ -27,10 +27,7 @@ def _bgcode(*blocks: bytes, checksum: bool = True) -> bytes:
 
 
 _PRINTER = b"printer_model=COREONE\nfilament_type=PETG\nnozzle_diameter=0.4\nbed_temperature=85\ntemperature=250\n"
-_PRINT = (
-    b"filament used [mm]=1234.5\nfilament used [g]=3.71\n"
-    b"estimated printing time (normal mode)=1h 2m 3s\n"
-)
+_PRINT = b"filament used [mm]=1234.5\nfilament used [g]=3.71\nestimated printing time (normal mode)=1h 2m 3s\n"
 _SLICER = b"layer_height=0.2\nfilament_colour=#FF6600\n"
 
 
