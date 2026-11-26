@@ -1071,8 +1071,12 @@ async def _track_klipper_external_spool(
     from backend.app.models.archive import PrintArchive
     from backend.app.services.moonraker_client import MoonrakerClient
 
+    from backend.app.services.prusalink_client import PrusaLinkClient
+
     client = printer_manager.get_client(printer_id) if hasattr(printer_manager, "get_client") else None
-    if not isinstance(client, MoonrakerClient):
+    # A Prusa over PrusaLink is the same case: one external slot, and an
+    # archive whose filament figure comes from the slicer's own metadata.
+    if not isinstance(client, (MoonrakerClient, PrusaLinkClient)):
         return []
 
     archive = (await db.execute(select(PrintArchive).where(PrintArchive.id == archive_id))).scalar_one_or_none()

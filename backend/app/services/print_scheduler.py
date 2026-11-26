@@ -7299,6 +7299,17 @@ class PrintScheduler:
             await self._power_off_if_needed(db, item)
             return
 
+        if getattr(printer, "provider", "bambu") == "prusalink":
+            # A Prusa over PrusaLink is watched, not dispatched to: there is no
+            # upload path for it yet, and falling through would try Bambu FTPS
+            # against a printer that has none. Fail the item with the reason.
+            item.status = "failed"
+            item.error_message = "Sending prints to a PrusaLink printer is not supported yet"
+            item.completed_at = datetime.now(timezone.utc)
+            await db.commit()
+            logger.warning("Queue item %s: printer %s is a PrusaLink printer; dispatch refused", item.id, printer.id)
+            return
+
         # Check printer is connected
         if not printer_manager.is_connected(item.printer_id):
             item.status = "failed"

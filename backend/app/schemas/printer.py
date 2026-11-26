@@ -43,8 +43,9 @@ class PrinterBase(BaseModel):
     external_camera_snapshot_url: str | None = None  # Optional single-frame override; #1177
     camera_rotation: int = 0  # 0, 90, 180, 270 degrees
     # Voron patch series: which backend drives this printer. "bambu" is the
-    # MQTT/FTPS client, "klipper" talks to Moonraker over HTTP at api_url.
-    provider: Literal["bambu", "klipper"] = "bambu"
+    # MQTT/FTPS client, "klipper" talks to Moonraker over HTTP at api_url, and
+    # "prusalink" talks to a Prusa's PrusaLink at api_url (watching only).
+    provider: Literal["bambu", "klipper", "prusalink"] = "bambu"
     api_url: str | None = Field(default=None, max_length=500)
     # Klipper only: which object reports the chamber, e.g. "temperature_sensor
     # enclosure". None means guess from the usual names. Stored in
@@ -71,7 +72,29 @@ def klipper_identity_from_url(api_url: str) -> tuple[str, str]:
     return serial[:50], host
 
 
-def normalize_moonraker_url(api_url: str | None) -> str:
+def prusalink_identity_from_url(api_url: str) -> tuple[str, str]:
+    """Derive (serial_number, ip_address) for a Prusa from its PrusaLink URL.
+
+    Same arrangement as ``klipper_identity_from_url`` and for the same reason:
+    the row needs a unique serial and a host, and the user should type neither.
+    The printer's real serial is deliberately not used — it is only known once
+    the printer answers, and the identity has to exist before that.
+    """
+    host = urlparse(api_url if "://" in api_url else f"http://{api_url}").hostname or ""
+    if not host:
+        raise ValueError("api_url must contain a host")
+    serial = "PRUSALINK-" + re.sub(r"[^A-Za-z0-9]+", "-", host).strip("-").upper()
+    return serial[:50], host
+
+
+def http_identity_from_url(provider: str | None, api_url: str) -> tuple[str, str]:
+    """(serial_number, ip_address) for whichever HTTP provider this printer uses."""
+    if provider == "prusalink":
+        return prusalink_identity_from_url(api_url)
+    return klipper_identity_from_url(api_url)
+
+
+def normalize_moonraker_url(api_url: str | None, label: str = "Moonraker URL") -> str:
     """Normalize a Moonraker base URL, and reject the SSRF-unsafe ones (A0, #1).
 
     Three paths normalize this value identically — ``PrinterCreate`` below, the
@@ -99,8 +122,17 @@ def normalize_moonraker_url(api_url: str | None) -> str:
     if "://" not in url:
         url = f"http://{url}"
     url = url.rstrip("/")
-    assert_safe_lan_service_url(url, label="Moonraker URL")
+    assert_safe_lan_service_url(url, label=label)
     return url
+
+
+def normalize_prusalink_url(api_url: str | None) -> str:
+    """The same normalization and guard, named for the error a Prusa user reads.
+
+    PrusaLink is a LAN HTTP service exactly as Moonraker is, so everything said
+    on ``normalize_moonraker_url`` holds; only the label in the message differs.
+    """
+    return normalize_moonraker_url(api_url, label="PrusaLink URL")
 
 
 class PrinterCreate(PrinterBase):
@@ -114,13 +146,25 @@ class PrinterCreate(PrinterBase):
     @model_validator(mode="before")
     @classmethod
     def _fill_klipper_identity(cls, data):
-        """Klipper printers only need a Moonraker URL; serial/IP/access code are derived."""
-        if not isinstance(data, dict) or data.get("provider") != "klipper":
+        """Klipper printers only need a Moonraker URL; serial/IP/access code are derived.
+
+        A Prusa is the same shape with one difference: PrusaLink answers nothing
+        without its API key, so there the key is required too.
+        """
+        if not isinstance(data, dict) or data.get("provider") not in ("klipper", "prusalink"):
             return data
-        if not (data.get("api_url") or "").strip():
-            raise ValueError("api_url is required for Klipper printers")
-        api_url = normalize_moonraker_url(data.get("api_url"))
-        serial, host = klipper_identity_from_url(api_url)
+        if data.get("provider") == "prusalink":
+            if not (data.get("api_url") or "").strip():
+                raise ValueError("api_url is required for PrusaLink printers")
+            if not (data.get("auth_token") or "").strip():
+                raise ValueError("auth_token (the PrusaLink API key) is required for PrusaLink printers")
+            api_url = normalize_prusalink_url(data.get("api_url"))
+            serial, host = prusalink_identity_from_url(api_url)
+        else:
+            if not (data.get("api_url") or "").strip():
+                raise ValueError("api_url is required for Klipper printers")
+            api_url = normalize_moonraker_url(data.get("api_url"))
+            serial, host = klipper_identity_from_url(api_url)
         filled = dict(data)
         filled["api_url"] = api_url
         if not filled.get("serial_number"):

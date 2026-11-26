@@ -18,6 +18,7 @@ from backend.app.services.bambu_mqtt import (
 )
 from backend.app.services.moonraker_client import MoonrakerClient
 from backend.app.utils.ams_humidity import ams_humidity_percent
+from backend.app.services.prusalink_client import PrusaLinkClient
 from backend.app.utils.kprofile_lookup import build_slot_k_resolver
 
 logger = logging.getLogger(__name__)
@@ -397,7 +398,7 @@ class PrinterManager:
     """Manager for multiple printer connections."""
 
     def __init__(self):
-        self._clients: dict[int, BambuMQTTClient | MoonrakerClient] = {}
+        self._clients: dict[int, BambuMQTTClient | MoonrakerClient | PrusaLinkClient] = {}
         self._models: dict[int, str | None] = {}  # Cache printer models for feature detection
         self._printer_info: dict[int, PrinterInfo] = {}  # Cache printer name/serial for callbacks
         # Last AMS / external-spool reading of a printer whose client has been
@@ -812,7 +813,7 @@ class PrinterManager:
 
         if getattr(printer, "provider", "bambu") == "klipper":
             # Voron patch series: same callback surface, filled from Moonraker.
-            client: BambuMQTTClient | MoonrakerClient = MoonrakerClient(
+            client: BambuMQTTClient | MoonrakerClient | PrusaLinkClient = MoonrakerClient(
                 printer.api_url or f"http://{printer.ip_address}",
                 printer.auth_token,
                 serial_number=printer.serial_number,
@@ -830,6 +831,21 @@ class PrinterManager:
                 # "auto" opens the pushed-status stream and keeps the poll as a
                 # safety net; "poll" never opens one.
                 transport=provider_options.get_str(printer.provider_options, "transport") or "auto",
+            )
+        elif getattr(printer, "provider", "bambu") == "prusalink":
+            # A Prusa over PrusaLink: the same callback surface again, filled by
+            # polling. Watching only — see services/prusalink_client.py.
+            client = PrusaLinkClient(
+                printer.api_url or f"http://{printer.ip_address}",
+                printer.auth_token,
+                serial_number=printer.serial_number,
+                model=printer.model,
+                on_state_change=on_state_change,
+                on_print_start=on_print_start,
+                on_print_complete=on_print_complete,
+                on_print_progress=on_print_progress,
+                on_bed_temp_update=on_bed_temp_update,
+                on_print_running_observed=on_print_running_observed,
             )
         else:
             client = BambuMQTTClient(
@@ -935,7 +951,7 @@ class PrinterManager:
             return client.check_staleness()
         return False
 
-    def get_client(self, printer_id: int) -> BambuMQTTClient | MoonrakerClient | None:
+    def get_client(self, printer_id: int) -> BambuMQTTClient | MoonrakerClient | PrusaLinkClient | None:
         """Get the MQTT client for a printer."""
         return self._clients.get(printer_id)
 
