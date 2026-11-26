@@ -68,7 +68,6 @@ from backend.app.schemas.printer import (
     WLEDPresetTestRequest,
     hms_error_responses,
     http_identity_from_url,
-    klipper_identity_from_url,
     normalize_moonraker_url,
     normalize_prusalink_url,
 )
@@ -98,7 +97,6 @@ from backend.app.services.inventory_stock import inventory_stock
 from backend.app.services.panda_breath import panda_breath_service
 from backend.app.services.pause_eta import next_pause
 from backend.app.services.plate_changer import clear_count_unknown
-from backend.app.services.prusalink_client import probe_prusalink
 from backend.app.services.print_storage import ftp_probe_paths, print_file_reachable_over_ftp
 from backend.app.services.printer_diagnostic import run_connection_diagnostic
 from backend.app.services.printer_file_cache import printer_file_cache
@@ -132,6 +130,7 @@ from backend.app.services.printer_media import (
     remove_printer_files_zip,
     start_printer_files_job,
 )
+from backend.app.services.prusalink_client import probe_prusalink
 from backend.app.services.slicer_filament_resolver import _ORCA_PROFILE_ID, lookup_orca_filament_id
 from backend.app.services.slot_nozzle import resolve_slot_nozzle
 from backend.app.services.wled import WLEDResponseError, wled_manager
