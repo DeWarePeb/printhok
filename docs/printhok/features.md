@@ -814,7 +814,7 @@ without a file, not to an error.
 Files: `services/prusalink_client.py`, `prusalink_archive.py`, `bgcode_metadata.py` (new);
 hooks in `printer_manager.py`, `schemas/printer.py`, `routes/printers.py`, `routes/firmware.py`,
 `main.py`, `print_scheduler.py`, `usage_tracker.py`, `gcode_metadata.py`; frontend
-`PrintersPage.tsx`, `api/client.ts`, `utils/tvMode.ts` and six keys in all fifteen locales.
+`PrintersPage.tsx`, `api/client.ts`, `utils/tvMode.ts` and five keys in all fifteen locales.
 
 ---
 

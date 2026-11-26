@@ -8172,7 +8172,7 @@ export function AddPrinterModal({
                       ? t('printers.modal.providerBambu')
                       : p === 'klipper'
                         ? t('printers.modal.providerKlipper')
-                        : t('printers.modal.providerPrusaLink')}
+                        : 'PrusaLink'}
                   </button>
                 ))}
               </div>

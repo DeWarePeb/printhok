@@ -658,7 +658,6 @@ export default {
       transportHelp: '推送更新經由 Moonraker 的 WebSocket 送達，不到一秒即可反映到卡片上。無論哪種方式輪詢都會繼續；只有當 Bambuddy 與印表機之間有裝置拒絕 WebSocket 連線時，才選擇僅輪詢。',
       moonrakerApiKeyHelp: '僅當 Moonraker 對此主機要求驗證時才需要。',
       klipperModelPlaceholder: '例如 Voron 2.4 350',
-      providerPrusaLink: 'PrusaLink',
       prusalinkUrl: 'PrusaLink 位址',
       prusalinkUrlHelp: '印表機在網路中的位址，例如 http://192.168.1.60。序號與 IP 由此推導。',
       prusalinkApiKey: 'PrusaLink API 金鑰',
