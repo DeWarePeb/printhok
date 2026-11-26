@@ -128,7 +128,9 @@ function buildTile(input: TileInput): TvTileData {
     // Bambu printers all carry a camera; a Klipper printer only has one when an
     // external camera is configured. A frame that can only ever say "no signal"
     // is left out rather than shown broken.
-    hasCamera: input.provider !== 'klipper' || Boolean(input.externalCameraEnabled),
+    // The same goes for a Prusa over PrusaLink, which serves no camera at all.
+    hasCamera:
+      (input.provider !== 'klipper' && input.provider !== 'prusalink') || Boolean(input.externalCameraEnabled),
     // Only while a job is on the bed. After FINISH the printer keeps reporting
     // the last file and 100%, and a tile that says "Finished" next to a full
     // progress bar for hours reads as still running.
