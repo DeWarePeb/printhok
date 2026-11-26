@@ -23,8 +23,8 @@ from backend.app.services.panda_breath import panda_breath_service
 from backend.app.services.pause_eta import next_pause
 from backend.app.utils.ams_humidity import ams_humidity_percent
 from backend.app.services.moonraker_client import MoonrakerClient
-from backend.app.utils.ams_humidity import ams_humidity_percent
 from backend.app.services.prusalink_client import PrusaLinkClient
+from backend.app.utils.ams_humidity import ams_humidity_percent
 from backend.app.utils.kprofile_lookup import build_slot_k_resolver
 from backend.app.utils.printer_models import model_rack_ams
 from backend.app.utils.tray_ids import (
