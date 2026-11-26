@@ -22,8 +22,8 @@ from backend.app.services.bambu_mqtt import (
 from backend.app.services.pause_eta import next_pause
 from backend.app.utils.ams_humidity import ams_humidity_percent
 from backend.app.services.moonraker_client import MoonrakerClient
-from backend.app.utils.ams_humidity import ams_humidity_percent
 from backend.app.services.prusalink_client import PrusaLinkClient
+from backend.app.utils.ams_humidity import ams_humidity_percent
 from backend.app.utils.kprofile_lookup import build_slot_k_resolver
 from backend.app.utils.printer_models import has_ams3h
 from backend.app.utils.tray_ids import (

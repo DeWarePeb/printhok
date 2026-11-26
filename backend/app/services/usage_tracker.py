@@ -1212,7 +1212,6 @@ async def _track_klipper_external_spool(
     """
     from backend.app.models.archive import PrintArchive
     from backend.app.services.moonraker_client import MoonrakerClient
-
     from backend.app.services.prusalink_client import PrusaLinkClient
 
     client = printer_manager.get_client(printer_id) if hasattr(printer_manager, "get_client") else None
