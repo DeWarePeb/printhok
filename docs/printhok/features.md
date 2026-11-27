@@ -816,6 +816,27 @@ hooks in `printer_manager.py`, `schemas/printer.py`, `routes/printers.py`, `rout
 `main.py`, `print_scheduler.py`, `usage_tracker.py`, `gcode_metadata.py`; frontend
 `PrintersPage.tsx`, `api/client.ts`, `utils/tvMode.ts` and five keys in all fifteen locales.
 
+### F2 · A Prusa's camera is its job's preview image
+
+Frits's camera tile failed: with no external camera set, the camera routes fell through to the
+Bambu paths and dialled the chamber-image port 6000 (or RTSP) on the Core One, which serves
+neither. PrusaLink has no camera stream at all; the optional Prusa camera talks to Prusa Connect
+only.
+
+**What it does.** PrusaLink does serve the thumbnail the slicer put in the file, under the job's
+`refs.thumbnail`. The client now keeps that reference next to the download reference (also after
+the job ends), and `services/prusalink_camera.py` fetches it, turns the PNG into a JPEG on white
+and caches it per reference for ten minutes. `/camera/snapshot` returns it; `/camera/stream`
+repeats it as MJPEG every five seconds and picks up the next job's image, keeping the last good
+one when a refresh fails. Before the first job has been seen there is no image, and both routes
+answer 404 with that reason instead of a timeout.
+
+**Klipper without an external camera** gets the same clean 404 now ("set an external camera"),
+instead of a Bambu connection attempt. An external camera still wins on every provider.
+
+Files: `services/prusalink_camera.py` (new), `prusalink_client.py`, `routes/camera.py`; tests in
+`tests/unit/services/test_prusalink_camera.py` and `test_prusalink_client.py`.
+
 ---
 
 ## Open items
