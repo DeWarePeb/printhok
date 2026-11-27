@@ -779,6 +779,11 @@ async def disable_totp(
         totp_obj = pyotp.TOTP(totp_record.secret)
         counter = _matched_totp_counter(totp_obj, body.code)
         code_valid = counter is not None
+    except ValueError:
+        # pyotp >= 2.12 refuses a secret shorter than 112 bits in the
+        # constructor; older versions built it and it matched no code. Keep
+        # that: an unusable secret is a wrong code, so backup codes still work.
+        totp_obj = None
     except RuntimeError:
         # S3: track that the failure was server-side so we don't penalise
         # the user with a fail-counter increment for a problem they can't fix.
@@ -843,6 +848,11 @@ async def regenerate_backup_codes(
         totp_obj = pyotp.TOTP(totp_record.secret)
         counter = _matched_totp_counter(totp_obj, body.code)
         code_valid = counter is not None
+    except ValueError:
+        # pyotp >= 2.12 refuses a secret shorter than 112 bits in the
+        # constructor; older versions built it and it matched no code. Keep
+        # that: an unusable secret is a wrong code, so backup codes still work.
+        totp_obj = None
     except RuntimeError:
         # S3: track server-side failure so we skip the fail-counter debit.
         decryption_failed = True
