@@ -858,4 +858,13 @@ the root `tsconfig.json` is a references file with no `files` or `include` of it
 without looking at a line. Twenty-six real errors passed three such "clean" checks during Part E and
 surfaced only at deploy, where `build` is `tsc -b && vite build`: the short-circuit meant no bundle,
 and because `static/` is tracked, the reset had already put upstream's committed bundle back. See
-`302a49db`.
+`302a49db`. The same trap again on 2026-11-27: a backend-only deploy (F2) skipped the build, and
+the reset alone drew every PrusaLink and Klipper printer as a Bambu X1 until it was rebuilt. **Every
+deploy rebuilds the frontend**, backend-only or not.
+
+**CI runs Python 3.11 with the newest dependencies; LXC 109 runs 3.13 with what was installed.**
+A red CI that 109 cannot reproduce is usually that gap. 2026-11-26: pyotp 2.12 began refusing
+secrets under 112 bits in `TOTP()`, so the two `TestTOTPDecryptionBroken` tests answered 500 instead
+of 400 in shard 2 only; `routes/mfa.py` now treats that `ValueError` as a wrong code, as older pyotp
+did. Upstream has the same code. Reproduce with `uv venv -p 3.11` (installed on 109 at
+`/opt/uv-tool`, venv `/opt/venv311`).
