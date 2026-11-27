@@ -188,6 +188,8 @@ class PrusaLinkClient:
         # Download path of the file last seen printing. Kept after the job is
         # gone so the archive can still fetch it at the end of a short print.
         self._last_download_ref: str | None = None
+        # Same for the job's preview image, which stands in for a camera (F2).
+        self._last_thumbnail_ref: str | None = None
         # The one "external" slot (virtual tray 254), as on a Klipper printer:
         # filled when a spool is assigned in the inventory.
         self._external_tray: dict[str, Any] = dict(_EMPTY_EXTERNAL_TRAY)
@@ -345,6 +347,8 @@ class PrusaLinkClient:
             name = str(file_info.get("name") or "").strip("/")
             download = f"/{folder}/{name}" if folder and name else ""
         self._last_download_ref = download or None
+        thumbnail = str(refs.get("thumbnail") or refs.get("icon") or "").strip()
+        self._last_thumbnail_ref = thumbnail or None
 
     def _apply_status(self, status: dict[str, Any]) -> bool:
         """Turn a status answer into ``state`` and callbacks. Caller holds the lock."""
@@ -588,6 +592,11 @@ class PrusaLinkClient:
     def last_download_ref(self) -> str | None:
         """Where on the printer the file last seen printing can be fetched."""
         return self._last_download_ref
+
+    @property
+    def last_thumbnail_ref(self) -> str | None:
+        """Where the preview image of the file last seen printing can be fetched."""
+        return self._last_thumbnail_ref
 
     def download_file(self, remote_name: str, max_bytes: int = MAX_DOWNLOAD_BYTES) -> bytes:
         """Fetch a print file off the printer, refusing an unreasonable one.

@@ -26,6 +26,7 @@ from backend.app.core.database import get_db
 from backend.app.core.permissions import Permission
 from backend.app.models.printer import Printer
 from backend.app.models.user import User
+from backend.app.services import prusalink_camera
 from backend.app.services.camera import (
     capture_camera_frame,
     close_tls_proxy,
@@ -1081,6 +1082,23 @@ async def camera_stream(
             },
         )
 
+    # A PrusaLink printer shows its job's preview image (F2); any other
+    # non-Bambu printer has no built-in camera to dial (port 6000 / RTSP).
+    if prusalink_camera.is_prusalink(printer):
+        try:
+            first = await prusalink_camera.snapshot(printer_id)
+        except prusalink_camera.NoPrusaLinkImage as exc:
+            raise HTTPException(status_code=404, detail=f"No preview image: {exc}.") from exc
+        except Exception as exc:
+            raise HTTPException(status_code=503, detail="Failed to fetch the preview image from PrusaLink.") from exc
+        return StreamingResponse(
+            prusalink_camera.mjpeg_stream(printer_id, first, request.is_disconnected),
+            media_type="multipart/x-mixed-replace; boundary=frame",
+            headers={"Cache-Control": "no-cache, no-store, must-revalidate", "Pragma": "no-cache", "Expires": "0"},
+        )
+    if prusalink_camera.lacks_builtin_camera(printer):
+        raise HTTPException(status_code=404, detail="No camera configured for this printer; set an external camera.")
+
     # Validate FPS - A1/P1 models max out at ~5 FPS
     if is_chamber_image_model(printer.model):
         fps = min(max(fps, 1), 5)
@@ -1309,6 +1327,24 @@ async def camera_snapshot(
                 "Content-Disposition": f'inline; filename="snapshot_{printer_id}.jpg"',
             },
         )
+
+    if prusalink_camera.is_prusalink(printer):
+        try:
+            frame_data = await prusalink_camera.snapshot(printer_id)
+        except prusalink_camera.NoPrusaLinkImage as exc:
+            raise HTTPException(status_code=404, detail=f"No preview image: {exc}.") from exc
+        except Exception as exc:
+            raise HTTPException(status_code=503, detail="Failed to fetch the preview image from PrusaLink.") from exc
+        return Response(
+            content=frame_data,
+            media_type="image/jpeg",
+            headers={
+                "Cache-Control": "no-cache, no-store, must-revalidate",
+                "Content-Disposition": f'inline; filename="snapshot_{printer_id}.jpg"',
+            },
+        )
+    if prusalink_camera.lacks_builtin_camera(printer):
+        raise HTTPException(status_code=404, detail="No camera configured for this printer; set an external camera.")
 
     # Reuse the fan-out broadcaster's buffered frame when a viewer is already
     # watching — avoids opening a second concurrent RTSP socket on printers

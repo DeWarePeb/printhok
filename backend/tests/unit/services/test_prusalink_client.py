@@ -69,7 +69,11 @@ _JOB = {
         "name": "KEYCHA~1.BGC",
         "display_name": "keychain_0.4n_PETG.bgcode",
         "path": "/usb",
-        "refs": {"download": "/usb/KEYCHA~1.BGC"},
+        "refs": {
+            "download": "/usb/KEYCHA~1.BGC",
+            "icon": "/thumb/s/usb/KEYCHA~1.BGC",
+            "thumbnail": "/thumb/l/usb/KEYCHA~1.BGC",
+        },
     },
 }
 
@@ -192,6 +196,7 @@ def test_download_ref_survives_the_job_so_the_archive_can_still_fetch_it():
     client.request_status_update()
     client.request_status_update()
     assert client.last_download_ref == "/usb/KEYCHA~1.BGC"
+    assert client.last_thumbnail_ref == "/thumb/l/usb/KEYCHA~1.BGC"
 
 
 def test_progress_callback_fires_once_per_percent():
