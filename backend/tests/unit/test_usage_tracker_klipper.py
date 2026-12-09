@@ -1,11 +1,26 @@
 """Voron patch series: filament booking for Klipper printers (external slot, archive grams)."""
 
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
 from backend.app.services.moonraker_client import MoonrakerClient
 from backend.app.services.usage_tracker import _track_klipper_external_spool
+
+
+async def _charge_in_memory(_db, spool, grams):
+    """The mock session has no database for the tracker's UPDATE ... RETURNING
+    (_charge_spool): add the grams to the mock spool, as upstream's usage
+    tracker tests do. The statement itself is tested against a real database
+    in test_usage_tracker_charge_race."""
+    spool.weight_used = (spool.weight_used or 0) + grams
+    return True
+
+
+@pytest.fixture(autouse=True)
+def _charge_spools_in_memory():
+    with patch("backend.app.services.usage_tracker._charge_spool", _charge_in_memory):
+        yield
 
 
 def _db(*rows):
