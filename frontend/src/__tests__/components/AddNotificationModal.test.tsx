@@ -1019,7 +1019,9 @@ describe('AddNotificationModal — Notify!', () => {
     render(<AddNotificationModal provider={notifyProvider({ live_activities: true })} onClose={() => undefined} />);
     await user.click(screen.getByText('Live Activity appearance'));
     expect(screen.getByText(/The timer is shown by default/)).toBeInTheDocument();
-    for (const checkbox of screen.getAllByRole('checkbox')) expect(checkbox).not.toBeChecked();
+    // Printhok: the printer picker is a checkbox list too, with All printers ticked.
+    const metrics = screen.getAllByRole('checkbox').filter((box) => box !== screen.getByRole('checkbox', { name: 'All printers' }));
+    for (const checkbox of metrics) expect(checkbox).not.toBeChecked();
   });
 
   it('enables Lock Screen widgets independently of Live Activities and push events', async () => {
@@ -1034,7 +1036,7 @@ describe('AddNotificationModal — Notify!', () => {
     expect(screen.getByText(/iOS refreshes roughly every 15 minutes or longer/)).toBeInTheDocument();
     expect(screen.getByText(/Only active printers outside maintenance mode receive widgets/)).toBeInTheDocument();
     expect(screen.getByText(/Notify! allows 10 widgets per device in total/)).toBeInTheDocument();
-    expect(screen.getByDisplayValue('All printers')).toBeEnabled();
+    expect(screen.getByRole('checkbox', { name: 'All printers' })).toBeEnabled(); // Printhok: checkbox list, not a select
     await user.click(widgetsSwitch());
     await user.click(screen.getByRole('button', { name: /^save$/i }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
