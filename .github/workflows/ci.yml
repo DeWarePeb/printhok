@@ -219,6 +219,12 @@ jobs:
           # The release tags: older releases' code builds the databases to upgrade.
           fetch-depth: 0
 
+      # Fork only: the release tags live upstream, not here. Fetch them into this
+      # run's checkout so the fork's tag list (and its tag-triggered workflows)
+      # stays untouched.
+      - name: Fetch upstream release tags
+        run: git fetch --no-tags https://github.com/maziggy/bambuddy.git 'refs/tags/v*:refs/tags/v*'
+
       - name: Set up Python
         uses: actions/setup-python@v6
         with:
