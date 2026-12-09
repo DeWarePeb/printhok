@@ -161,7 +161,9 @@ describe('TvPage', () => {
     const tile = await screen.findByTestId('tv-tile-1');
 
     expect(within(tile).getByRole('heading', { name: 'X1C-Lab' })).toBeInTheDocument();
-    expect(within(tile).getByText('Printing')).toBeInTheDocument();
+    // Statuses go through the batched read (api/batch.ts): the tile is drawn
+    // from the printer list first and fills in once the bulk answer lands.
+    expect(await within(tile).findByText('Printing')).toBeInTheDocument();
     expect(within(tile).getByText('bracket_v3.3mf')).toBeInTheDocument();
     expect(within(tile).getByText('42%')).toBeInTheDocument();
     expect(within(tile).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '42');
