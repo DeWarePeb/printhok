@@ -24,7 +24,7 @@ from backend.app.models.spool_usage_history import SpoolUsageHistory
 from backend.app.models.user import User
 from backend.app.services.git_providers.factory import get_provider_backend
 from backend.app.services.github_restore import is_restorable_setting_key
-from backend.app.services.printer_manager import printer_manager
+from backend.app.services.printer_manager import FORK_PROVIDER_CLIENTS, printer_manager
 from backend.app.services.secret_fields import SECRET_PLACEHOLDER, is_secret_setting_key, mask_preset
 
 logger = logging.getLogger(__name__)
@@ -436,7 +436,8 @@ class GitHubBackupService:
 
         for printer in printers:
             client = printer_manager.get_client(printer.id)
-            if not client or not client.state.connected:
+            # K-profiles are Bambu-only; a Klipper or PrusaLink printer has none to back up.
+            if not client or isinstance(client, FORK_PROVIDER_CLIENTS) or not client.state.connected:
                 continue
 
             serial = printer.serial_number

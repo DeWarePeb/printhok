@@ -5,6 +5,7 @@ import re
 import traceback
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from typing import cast
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -419,6 +420,15 @@ class PrinterInfo:
     def __init__(self, name: str, serial_number: str):
         self.name = name
         self.serial_number = serial_number
+
+
+# Printhok: the clients of the fork's own providers. Both answer anything
+# Bambu-only through a __getattr__ stub that returns False, which is fine for
+# a fire-and-forget command but not for a coroutine or a tuple the caller
+# unpacks. Bambu-only routes test for these and refuse, which also narrows the
+# client to BambuMQTTClient for the type checker. A negative test because the
+# tests mock get_client() with plain MagicMocks.
+FORK_PROVIDER_CLIENTS = (MoonrakerClient, PrusaLinkClient)
 
 
 class PrinterManager:
@@ -1032,6 +1042,15 @@ class PrinterManager:
     def get_client(self, printer_id: int) -> BambuMQTTClient | MoonrakerClient | PrusaLinkClient | None:
         """Get the MQTT client for a printer."""
         return self._clients.get(printer_id)
+
+    def get_fork_client(self, printer_id: int) -> MoonrakerClient | PrusaLinkClient | None:
+        """get_client() for a printer whose provider column already says Klipper or PrusaLink.
+
+        Printhok: the routes branch on ``printer.provider`` before they reach
+        for the client, so the type is known there but not to the type
+        checker. Goes through get_client() so tests that patch it still apply.
+        """
+        return cast("MoonrakerClient | PrusaLinkClient | None", self.get_client(printer_id))
 
     @contextmanager
     def uploading(self, printer_id: int | None) -> Iterator[None]:

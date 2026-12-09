@@ -97,6 +97,11 @@ _EMPTY_EXTERNAL_TRAY: dict[str, Any] = {
 }
 
 
+def _as_dict(value: Any) -> dict[str, Any]:
+    """A JSON object from the printer, or an empty one when it sent anything else."""
+    return value if isinstance(value, dict) else {}
+
+
 def _f(value: Any, default: float = 0.0) -> float:
     try:
         return float(value)
@@ -317,7 +322,7 @@ class PrusaLinkClient:
         """Poll PrusaLink once and update ``state``; fires the same callbacks as MQTT reports."""
         with self._lock:
             status = self._get("api/v1/status")
-            job = status.get("job") if isinstance(status.get("job"), dict) else {}
+            job = _as_dict(status.get("job"))
             job_id = job.get("id")
             if isinstance(job_id, int) and job_id != self._job_file_for:
                 self._load_job_file(job_id)
@@ -334,12 +339,12 @@ class PrusaLinkClient:
             detail = self._get("api/v1/job")
         except Exception:  # noqa: BLE001 - the name is a nicety; status still applies
             return
-        file_info = detail.get("file") if isinstance(detail.get("file"), dict) else {}
+        file_info = _as_dict(detail.get("file"))
         if not file_info:
             return
         self._job_file_for = job_id
         self._job_file = file_info
-        refs = file_info.get("refs") if isinstance(file_info.get("refs"), dict) else {}
+        refs = _as_dict(file_info.get("refs"))
         download = str(refs.get("download") or "").strip()
         if not download:
             # Older answers carry no refs; the file lives at <path>/<name>.
@@ -354,8 +359,8 @@ class PrusaLinkClient:
         """Turn a status answer into ``state`` and callbacks. Caller holds the lock."""
         previous_state = self._last_state if self._has_sample else None
 
-        printer = status.get("printer") if isinstance(status.get("printer"), dict) else {}
-        job = status.get("job") if isinstance(status.get("job"), dict) else {}
+        printer = _as_dict(status.get("printer"))
+        job = _as_dict(status.get("job"))
         job_id = job.get("id") if isinstance(job.get("id"), int) else None
 
         self.state.connected = True

@@ -22,7 +22,7 @@ from backend.app.schemas.kprofile import (
     KProfilesResponse,
 )
 from backend.app.services.bambu_mqtt import CALI_ACK_UNCONFIRMED, KProfileReadError
-from backend.app.services.printer_manager import printer_manager
+from backend.app.services.printer_manager import FORK_PROVIDER_CLIENTS, printer_manager
 
 logger = logging.getLogger(__name__)
 
@@ -50,6 +50,8 @@ async def get_kprofiles(
 
     # Get MQTT client for printer
     client = printer_manager.get_client(printer_id)
+    if isinstance(client, FORK_PROVIDER_CLIENTS):
+        raise HTTPException(400, "K-profiles are only available on Bambu Lab printers")
     if not client or not client.state.connected:
         raise HTTPException(400, "Printer not connected")
 
@@ -115,6 +117,8 @@ async def set_kprofile(
 
     # Get MQTT client for printer
     client = printer_manager.get_client(printer_id)
+    if isinstance(client, FORK_PROVIDER_CLIENTS):
+        raise HTTPException(400, "K-profiles are only available on Bambu Lab printers")
     if not client or not client.state.connected:
         raise HTTPException(400, "Printer not connected")
 
@@ -270,6 +274,8 @@ async def set_kprofiles_batch(
 
     # Get MQTT client for printer
     client = printer_manager.get_client(printer_id)
+    if isinstance(client, FORK_PROVIDER_CLIENTS):
+        raise HTTPException(400, "K-profiles are only available on Bambu Lab printers")
     if not client or not client.state.connected:
         raise HTTPException(400, "Printer not connected")
 
@@ -327,6 +333,8 @@ async def delete_kprofile(
 
     # Get MQTT client for printer
     client = printer_manager.get_client(printer_id)
+    if isinstance(client, FORK_PROVIDER_CLIENTS):
+        raise HTTPException(400, "K-profiles are only available on Bambu Lab printers")
     if not client or not client.state.connected:
         raise HTTPException(400, "Printer not connected")
 

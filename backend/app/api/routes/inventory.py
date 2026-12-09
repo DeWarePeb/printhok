@@ -2813,22 +2813,35 @@ async def list_pending_slot_assignments(
     spool_id: int | None = None,
     printer_id: int | None = None,
     include_finished: bool = False,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     _: User | None = RequirePermissionIfAuthEnabled(Permission.INVENTORY_VIEW_ASSIGNMENTS),
+    printer_scope: PrinterScope = RequestPrinterScope,
 ):
     """Spools waiting for the next loaded AMS slot. Pending rows only unless include_finished."""
-    return await pending_slots.list_assignments(
+    printer_scope.ensure(printer_id)
+    assignments = await pending_slots.list_assignments(
         db, spool_id=spool_id, printer_id=printer_id, include_finished=include_finished
     )
+    return [a for a in assignments if _pending_in_scope(a, printer_scope)]
+
+
+def _pending_in_scope(assignment, printer_scope: PrinterScope) -> bool:
+    """A request is visible when both the printer it waits on and the one it landed on are."""
+    return printer_scope.allows(assignment.printer_id) and printer_scope.allows(assignment.assigned_printer_id)
 
 
 @router.post("/assignments/pending", response_model=PendingSlotAssignmentResponse, status_code=202)
 async def create_pending_slot_assignment(
     data: PendingSlotAssignmentCreate,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     _: User | None = RequirePermissionIfAuthEnabled(Permission.INVENTORY_UPDATE),
+    printer_scope: PrinterScope = RequestPrinterScope,
 ):
     """Mark a spool for the next AMS slot that gets loaded (on one printer, or any)."""
+    printer_scope.ensure(data.printer_id)
+    if data.printer_id is None and not printer_scope.is_unrestricted:
+        # "Any printer" could land the spool on one outside the caller's printers.
+        raise HTTPException(400, "Choose one of your printers")
     try:
         return await pending_slots.create_pending_assignment(
             db,
@@ -2844,11 +2857,12 @@ async def create_pending_slot_assignment(
 @router.get("/assignments/pending/{assignment_id}", response_model=PendingSlotAssignmentResponse)
 async def get_pending_slot_assignment(
     assignment_id: int,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     _: User | None = RequirePermissionIfAuthEnabled(Permission.INVENTORY_VIEW_ASSIGNMENTS),
+    printer_scope: PrinterScope = RequestPrinterScope,
 ):
     assignment = await pending_slots.get_assignment(db, assignment_id)
-    if assignment is None:
+    if assignment is None or not _pending_in_scope(assignment, printer_scope):
         raise HTTPException(404, "Pending assignment not found")
     return assignment
 
@@ -2856,10 +2870,14 @@ async def get_pending_slot_assignment(
 @router.delete("/assignments/pending/{assignment_id}", response_model=PendingSlotAssignmentResponse)
 async def cancel_pending_slot_assignment(
     assignment_id: int,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     _: User | None = RequirePermissionIfAuthEnabled(Permission.INVENTORY_UPDATE),
+    printer_scope: PrinterScope = RequestPrinterScope,
 ):
     """Cancel a request that is still pending."""
+    existing = await pending_slots.get_assignment(db, assignment_id)
+    if existing is None or not _pending_in_scope(existing, printer_scope):
+        raise HTTPException(404, "No pending assignment with that id")
     assignment = await pending_slots.cancel_pending_assignment(db, assignment_id)
     if assignment is None:
         raise HTTPException(404, "No pending assignment with that id")

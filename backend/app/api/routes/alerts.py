@@ -53,7 +53,7 @@ def spool_is_low(spool: Spool, default_threshold_pct: float) -> tuple[bool, floa
 
 @router.get("/summary")
 async def get_alerts_summary(
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     _m: User | None = RequirePermissionIfAuthEnabled(Permission.MAINTENANCE_READ),
     _i: User | None = RequirePermissionIfAuthEnabled(Permission.INVENTORY_READ),
 ):

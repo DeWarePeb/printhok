@@ -815,7 +815,7 @@ async def list_archives(
 @router.get("/price-reference")
 async def price_reference(
     days: int = Query(90, ge=1, le=3650),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     auth_result: tuple[User | None, bool] = Depends(
         require_ownership_permission(
             Permission.ARCHIVES_READ_ALL,

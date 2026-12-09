@@ -401,6 +401,8 @@ NON_FK_ID_REFERENCES: dict[str, tuple[tuple[str, str], ...]] = {
         ("print_log_entries", "printer_id"),
         ("notification_live_activities", "printer_id"),
         ("notification_lock_screen_widgets", "printer_id"),
+        # Printhok: where a finished next-slot request put the spool.
+        ("pending_slot_assignment", "assigned_printer_id"),
     ),
     "api_keys": (("auth_ephemeral_tokens", "api_key_id"),),
     # A merged archive's id keeps finding the archive it went into after its
@@ -7374,8 +7376,9 @@ async def _migrate_retire_printhok_b9_live_activities(conn) -> None:
     from backend.app.models.notification_live_activity import NotificationLiveActivity
 
     logger.warning("Replacing the Printhok B9 notification_live_activities table with upstream's Notify! schema")
-    await conn.run_sync(lambda sync_conn: NotificationLiveActivity.__table__.drop(sync_conn))
-    await conn.run_sync(lambda sync_conn: NotificationLiveActivity.__table__.create(sync_conn))
+    table = NotificationLiveActivity.metadata.tables[NotificationLiveActivity.__tablename__]
+    await conn.run_sync(lambda sync_conn: table.drop(sync_conn))
+    await conn.run_sync(lambda sync_conn: table.create(sync_conn))
 
 
 async def _migrate_create_pending_slot_assignment_table(conn) -> None:

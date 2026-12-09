@@ -1255,8 +1255,10 @@ async def _track_klipper_external_spool(
         spool = (await db.execute(select(Spool).where(Spool.id == spool_id))).scalar_one_or_none()
         if not spool:
             return None
-        spool.weight_used = (spool.weight_used or 0) + grams
-        spool.last_used = datetime.now(timezone.utc)
+        # In SQL, like every other print's usage: a weight set by hand or on
+        # the scale since the spool was loaded is kept. False = spool deleted.
+        if not await _charge_spool(db, spool, grams):
+            return None
         percent = round(grams / (spool.label_weight or 1000) * 100)
         cost = None
         cost_per_kg = spool.cost_per_kg if spool.cost_per_kg is not None else default_filament_cost

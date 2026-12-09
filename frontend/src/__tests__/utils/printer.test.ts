@@ -234,7 +234,7 @@ describe('getPrinterImage — non-Bambu providers (fork)', () => {
 
   it('leaves Bambu printers exactly as they were', () => {
     expect(getPrinterImage('X1C', 'bambu')).toBe('/img/printers/x1c.png');
-    expect(getPrinterImage('P2S', 'bambu')).toBe('/img/printers/p1s.png');
+    expect(getPrinterImage('P2S', 'bambu')).toBe('/img/printers/p2s.png');
     expect(getPrinterImage('X1C')).toBe('/img/printers/x1c.png');
     expect(getPrinterImage(null, 'bambu')).toBe('/img/printers/default.png');
   });

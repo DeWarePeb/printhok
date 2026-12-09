@@ -4,6 +4,8 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field
 
+from backend.app.schemas.not_null import IgnoresNullForRequiredColumns
+
 
 class PrinterFleetGroupBase(BaseModel):
     name: str = Field(..., min_length=1, max_length=100)
@@ -16,8 +18,8 @@ class PrinterFleetGroupCreate(PrinterFleetGroupBase):
     pass
 
 
-class PrinterFleetGroupUpdate(PrinterFleetGroupBase):
-    pass
+class PrinterFleetGroupUpdate(IgnoresNullForRequiredColumns, PrinterFleetGroupBase):
+    __orm_table__ = "printer_fleet_groups"
 
 
 class PrinterFleetGroupResponse(PrinterFleetGroupBase):

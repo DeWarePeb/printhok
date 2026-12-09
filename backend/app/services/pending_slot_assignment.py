@@ -299,6 +299,7 @@ async def try_complete_pending_assignment(
 
     # Same handler the slot dialog calls: upsert + MQTT filament settings + broadcast.
     from backend.app.api.routes.inventory import assign_spool
+    from backend.app.core.printer_scope import PrinterScope
     from backend.app.schemas.spool import SpoolAssignmentCreate
 
     try:
@@ -306,6 +307,10 @@ async def try_complete_pending_assignment(
             data=SpoolAssignmentCreate(spool_id=spool.id, printer_id=printer_id, ams_id=ams_id, tray_id=tray_id),
             db=db,
             current_user=None,
+            # Called outside a request, so every Depends default must be given.
+            # The printer's own report completes it: a system action, unscoped.
+            printer_scope=PrinterScope(),
+            actor=None,
         )
     except Exception:
         logger.exception(

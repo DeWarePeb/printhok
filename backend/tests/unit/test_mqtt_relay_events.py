@@ -130,7 +130,7 @@ async def test_an_mqtt_plug_that_stopped_reporting_publishes_nothing(db_session,
 # -- smart_plugs/on and /off: every switch, not only the manual one -------------
 
 # The plug backends themselves (a REST toggle is a turn_on or turn_off).
-PLUG_BACKENDS = {"tasmota.py", "homeassistant.py", "rest_smart_plug.py", "mqtt_smart_plug.py"}
+PLUG_BACKENDS = {"tasmota.py", "homeassistant.py", "rest_smart_plug.py", "mqtt_smart_plug.py", "moonraker_plug.py"}
 # Runs a Home Assistant script through its entity's turn_on: no plug changes state.
 NOT_A_SWITCH = {("services/smart_plug_manager.py", "run_linked_scripts")}
 

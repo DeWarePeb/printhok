@@ -51,7 +51,7 @@ async def _call_ofdb(db: AsyncSession, method: str, *args: Any) -> Any:
 
 @router.get("/brands")
 async def list_brands(
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     _: User | None = RequirePermissionIfAuthEnabled(Permission.INVENTORY_READ),
 ):
     """List brands known to Open Filament Database."""
@@ -61,7 +61,7 @@ async def list_brands(
 @router.get("/brands/{brand_slug}")
 async def get_brand(
     brand_slug: str,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     _: User | None = RequirePermissionIfAuthEnabled(Permission.INVENTORY_READ),
 ):
     """One brand and its material list."""
@@ -72,7 +72,7 @@ async def get_brand(
 async def list_material_filaments(
     brand_slug: str,
     material: str,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     _: User | None = RequirePermissionIfAuthEnabled(Permission.INVENTORY_READ),
 ):
     """Filament families for a brand/material pair."""
@@ -84,7 +84,7 @@ async def search_filaments(
     brand: str = Query(..., min_length=1, description="OFDB brand slug, e.g. elegoo"),
     material: str = Query(..., min_length=1, description="Material identifier, e.g. PLA"),
     q: str = Query("", description="Optional filament family search text"),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     _: User | None = RequirePermissionIfAuthEnabled(Permission.INVENTORY_READ),
 ):
     """Search filament families within one brand + material (OFDB has no global search)."""
@@ -96,7 +96,7 @@ async def get_filament(
     brand_slug: str,
     material: str,
     filament_slug: str,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     _: User | None = RequirePermissionIfAuthEnabled(Permission.INVENTORY_READ),
 ):
     """One filament family with its variants and spool-prefill fields."""
@@ -109,7 +109,7 @@ async def get_variant(
     material: str,
     filament_slug: str,
     variant_slug: str,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     _: User | None = RequirePermissionIfAuthEnabled(Permission.INVENTORY_READ),
 ):
     """One colour variant with sizes and the complete spool-prefill block."""
