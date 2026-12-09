@@ -575,7 +575,7 @@ async def list_ha_entities(
 @router.get("/moonraker/devices/{printer_id}")
 async def list_moonraker_devices(
     printer_id: int,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     _: User | None = RequirePermissionIfAuthEnabled(Permission.SMART_PLUGS_READ),
 ):
     """The `[power]` devices configured on a Klipper printer's Moonraker (Voron patch series).

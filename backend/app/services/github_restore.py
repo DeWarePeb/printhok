@@ -66,7 +66,7 @@ from backend.app.schemas.settings import ADMIN_ONLY_SETTING_KEYS, AppSettings, A
 from backend.app.services.bambu_mqtt import kprofile_nozzle_fields, kprofile_nozzle_pos
 from backend.app.services.git_providers.factory import get_provider_backend
 from backend.app.services.model_providers.manyfold.config import normalize_url
-from backend.app.services.printer_manager import printer_manager
+from backend.app.services.printer_manager import FORK_PROVIDER_CLIENTS, printer_manager
 from backend.app.services.secret_fields import SETTINGS_SECRETS, SMTP_DESTINATIONS, is_secret_setting_key
 from backend.app.services.slot_nozzle import rack_nozzle_pos_for_serial
 
@@ -2486,7 +2486,9 @@ class GitHubRestoreService:
                 continue
 
             client = printer_manager.get_client(printer.id)
-            if not client or not client.state.connected:
+            # A Klipper or PrusaLink printer cannot take K-profiles; reported as
+            # unreachable, which it is for this purpose.
+            if not client or isinstance(client, FORK_PROVIDER_CLIENTS) or not client.state.connected:
                 tally.skipped += profile_total
                 tally.note(
                     "kprofilesPrinterOffline",

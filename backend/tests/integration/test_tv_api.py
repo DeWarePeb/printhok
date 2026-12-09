@@ -122,8 +122,9 @@ class TestTvFeedAuth:
         jwt = await _setup_admin(async_client, suffix="_narrow")
         tv_token = await _mint(async_client, jwt, scope="tv")
 
-        assert await verify_camwall_token(tv_token) is False
-        assert await verify_overlay_token(tv_token) is False
+        # The verifiers return the minter's printer scope, or None (#1727).
+        assert await verify_camwall_token(tv_token) is None
+        assert await verify_overlay_token(tv_token) is None
 
 
 class TestTvFeedPayload:
@@ -213,4 +214,4 @@ class TestTvTokenReachesTheVideo:
         jwt = await _setup_admin(async_client, suffix="_video")
         tv_token = await _mint(async_client, jwt, scope="tv")
 
-        assert await verify_camera_stream_token(tv_token) is True
+        assert await verify_camera_stream_token(tv_token) is not None

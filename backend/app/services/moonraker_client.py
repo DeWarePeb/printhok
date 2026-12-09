@@ -689,13 +689,14 @@ class MoonrakerClient:
 
         self._object_names = names
         self.state.printable_objects = printable
-        self.state.printable_objects_count = len(printable)
         excluded = {str(n) for n in (exclude.get("excluded_objects") or [])}
         self.state.skipped_objects = [i for i, name in enumerate(names) if name in excluded]
         # The pick-on-camera overlay maps a click onto the bed through this box.
         # Only from polygons: an object's centre alone gives a box with no area.
+        # Not a declared PrinterState field: upstream sets it ad hoc from the 3MF
+        # and reads it with getattr, so it is typed here the same way.
         if xs and ys:
-            self.state.printable_objects_bbox_all = [min(xs), min(ys), max(xs), max(ys)]
+            self.state.printable_objects_bbox_all = [min(xs), min(ys), max(xs), max(ys)]  # pyright: ignore[reportAttributeAccessIssue]
 
     def skip_objects(self, object_ids: list[int]) -> bool:
         """Exclude objects from the running print (C5).
