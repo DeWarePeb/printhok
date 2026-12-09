@@ -13,7 +13,7 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-blue?style=flat-square" alt="AGPL-3.0"></a>
   <img src="https://img.shields.io/badge/upstream-maziggy%2Fbambuddy-6b7280?style=flat-square" alt="Upstream">
-  <img src="https://img.shields.io/badge/base-main%4098ecaf50-6b7280?style=flat-square" alt="Base commit">
+  <img src="https://img.shields.io/badge/base-main%40d469ee6e-6b7280?style=flat-square" alt="Base commit">
   <img src="https://img.shields.io/badge/support-none%20promised-lightgrey?style=flat-square" alt="Support">
 </p>
 
@@ -33,7 +33,7 @@ Printhok is [maziggy/bambuddy](https://github.com/maziggy/bambuddy) plus a patch
 rewrite, not a competitor, not a hard fork that drifted — a stack of commits that gets **rebased**
 onto upstream, never merged, so upstream's work keeps arriving.
 
-- **Upstream base:** `main` at `98ecaf50` (five commits after tag `v1.2.5.7`)
+- **Upstream base:** `main` at `d469ee6e` (three commits after tag `v1.3.2`)
 - **The fork:** 35 commits — Klipper/Moonraker as a first-class printer, eleven features backported
   from [vmhomelab/printbuddy](https://github.com/vmhomelab/printbuddy), and the branding
 - **Unchanged:** the backend, the systemd service name (`bambuddy`), the install path
@@ -290,7 +290,7 @@ three releases in a row; this repository exists in order not to repeat that.
 
 ```bash
 git fetch upstream --tags
-git rebase --onto <new-upstream-ref> 98ecaf50 voron
+git rebase --onto <new-upstream-ref> d469ee6e voron
 git branch -f main voron
 ```
 

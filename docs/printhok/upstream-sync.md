@@ -60,7 +60,7 @@ git diff --stat <current-base>..upstream/main -- \
 
 The current base is recorded at the top of [`features.md`](features.md) and in
 [`../../NOTICE-modifications.md`](../../NOTICE-modifications.md); at the time of writing it is
-`98ecaf50` (since 2026-10-22; before that `9b2c49d8`).
+`d469ee6e` (since 2026-12-09; before that `98ecaf50`, and `9b2c49d8` before that).
 
 **Look at `upstream/dev`, not only at `upstream/main`.** This is the part that is easy to get wrong.
 Upstream develops on `dev` and moves `main` at release, so `main` can sit still for weeks while the
@@ -102,7 +102,7 @@ git checkout voron
 git rebase --onto upstream/main <current-base> voron
 ```
 
-Or onto a specific release tag: `git rebase --onto v1.2.6 98ecaf50 voron`.
+Or onto a specific release tag: `git rebase --onto v1.3.3 d469ee6e voron`.
 
 ### 3. Resolve
 
@@ -211,6 +211,46 @@ Run this before and after any sync. Every line should be true.
 ---
 
 ## Sync log
+
+### 2026-12-09: `98ecaf50` → `d469ee6e` (v1.3.2 + 3)
+
+Seven weeks and three upstream releases (v1.3.0, v1.3.1, v1.3.2): 565 upstream commits, 1778
+upstream files, 103 of them also touched by the fork. Done in a fresh clone outside OneDrive (the
+OneDrive checkout's `git fetch` died on `mmap failed`). 101 of 103 commits replayed; two dropped:
+
+- **B9 landed upstream.** v1.3.0 ships native Notify! with Live Activities and Lock Screen widgets
+  (`b42d39ff`). Dropped per the rule above. Same table name, different schema: a new migration
+  replaces a B9-shaped `notification_live_activities` (see B9 in `features.md`). The B9 keys in
+  `3c17d1d7`'s locale hunks went with it; upstream has its own `notify` keys
+- **The fork's DOMPurify 3.4.17 bump** is superseded by upstream's 3.5.1 (`d469ee6e`)
+
+What needed a hand, beyond locale files and import lines:
+
+- `schemas/printer.py`: upstream dropped `PrinterResponse.from_orm_with_roi` for `from_attributes`.
+  `provider` and `api_url` ride on `PrinterBase`; `chamber_object` and `transport` come from the
+  model properties `48918cab` had already added (A6 and #2 got an interim copy until that commit)
+- `routes/printers.py`: upstream removed `POST /printers/test` as dead code. The fork keeps it: it is
+  the guarded Moonraker/PrusaLink probe with its own SSRF tests, though nothing in the UI calls it —
+  a candidate to drop next time
+- `print_scheduler.py`: the Bambu upload branch sits inside upstream's new
+  `printer_manager.uploading()` guard (#3538); the Klipper branch does not need it
+- `routes/notifications.py` (B2): upstream added printer-scoped RBAC for providers. A provider
+  narrowed to several printers is in a restricted caller's scope only when every printer is; create
+  and update check each id
+- `models/notification.py`, `models/smart_plug.py`: upstream moved to `Mapped[]`; the fork's columns
+  (`on_print_almost_done`, `printer_ids`, `moonraker_device`) follow
+- `PrintersPage.tsx`: upstream's AMS 3H card computes `slotIndexes`; a Klipper MMU overrides the
+  count (`klipperSlots`). `PrintModal`: `job_name` added in all four queue payloads
+- `App.tsx`: pages are lazy now; `TvPage` and `FarmCommandCenterPage` use `lazyPage`
+- `main.tsx`: brand and language are awaited together before the first render
+- `firmware.py`: the Klipper branch moved into upstream's new `_printer_update_info`
+- `config.py`: `APP_VERSION` stays Printhok's own (`1.0.0b2`); `GITHUB_REPO` the fork
+- `mfa.py`: the pyotp 2.12 `ValueError` guard sits around upstream's new counter-based check
+- Upstream removed several client wrappers (`searchArchives`, `getSmartPlug`, `getMaintenanceSummary`,
+  `patchSpoolmanFilament`, `getCameraStreamUrl`, ...) as dead code; the fork's additions next to
+  them were kept, the wrappers not
+- Upstream printer *locations* (#2962, with icon and colour) now overlap the fork's farm *fleet
+  groups* (B11). Both kept; worth a look whether B11 can sit on locations
 
 ### 2026-10-22: `9b2c49d8` → `98ecaf50` (v1.2.5.7 + 5)
 
