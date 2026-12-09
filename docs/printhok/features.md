@@ -4,7 +4,7 @@ Every change this fork makes to [maziggy/bambuddy](https://github.com/maziggy/ba
 for, which files carry it, and what is still open. This is the checklist for a rebase: after moving
 the series onto a new upstream base, everything below must still be true.
 
-Base: upstream `main` at `98ecaf50` (v1.2.5.7 + 5, since 2026-10-22). Commits are given as they exist on `voron` today; a rebase
+Base: upstream `main` at `d469ee6e` (v1.3.2 + 3, since 2026-12-09; before that `98ecaf50`). Commits are given as they exist on `voron` today; a rebase
 rewrites the SHAs but not the order or the subjects.
 
 **Legend:** ✅ done and in use · ⚠️ done with a known gap · ⬜ deliberately not done
@@ -317,7 +317,14 @@ Bambu is. `services/discovery.py`.
 slot dialog. The default target is **any printer** — that is the point of the feature — and you can
 still pick one; opened from a slot dialog, that printer is preselected.
 
-### B9 · Notify (iOS) Live Activity provider ⚠️ `39537544`
+### B9 · Notify (iOS) Live Activity provider — landed upstream, dropped
+
+**Landed upstream in v1.3.0** (`b42d39ff`, native Notify! alerts, Live Activities and Lock Screen
+widgets), so the fork's commit was dropped in the 2026-12-09 sync and upstream's version wins. Both
+used the table name `notification_live_activities` with incompatible columns; the fork adds one
+migration, `_migrate_retire_printhok_b9_live_activities`, that drops a B9-shaped table (`subtask_id`
+without `print_key`) and recreates it from upstream's model. A Notify provider saved under B9 has no
+`token`, which upstream requires: re-enter it in the Notify! dialog. What B9 was, for the record:
 
 A provider that pushes a Live Activity countdown tile to the iOS app *Notify*. Ported line by line
 from Printbuddy: same endpoints, query strings and field names (`title`, `body`, `progress`, `status`,
@@ -846,7 +853,7 @@ Each one has an issue on the fork, so this table is the summary and the issue is
 | | | |
 |---|---|---|
 | [#6](https://github.com/DeWarePeb/printhok/issues/6) | A14 | DNS rebinding: the LAN-service guard resolves no hostnames, so a name that answers with a metadata address at request time still passes. Not specific to this fork — it is the shared TOCTOU documented in `_url_safety.py` that every LAN-tier consumer has, and fixing it properly belongs upstream. Low severity: it needs someone who can already enter a printer address, i.e. an authenticated admin. #1 (the `api_url` SSRF guard itself) is closed, done in `3511c440`. Upstream's `external_camera_url` / `external_camera_snapshot_url` stay in `KNOWN_UNGUARDED_NEEDS_SCHEME_AWARE_GUARD` — they really do need the scheme-aware variant, because they also dial `rtsp://`. |
-| [#3](https://github.com/DeWarePeb/printhok/issues/3) | B9 | Notify payloads unverified against the real iOS app. Needs the paid app; no test can answer it. |
+| [#3](https://github.com/DeWarePeb/printhok/issues/3) | B9 | Moot since 2026-12-09: B9 was dropped for upstream's native Notify! (v1.3.0). The issue can be closed. |
 | [#4](https://github.com/DeWarePeb/printhok/issues/4) | i18n | Only the fork's own counted keys have proper Slavic plurals. `8cc1ad1b`, C1 and C2 gave twenty `ru`/`uk` keys their `_few` and `_many` forms; upstream's still use the two-form convention, so roughly thirteen keys per Slavic locale resolve through fallback. Pre-existing and not the fork's to fix — but `b5463da0` taught the gate the difference, so fixing it no longer trips anything. |
 
 Both suites are green as of `302a49db`, verified on LXC 109 in `/opt/bambuddy-b`: backend
