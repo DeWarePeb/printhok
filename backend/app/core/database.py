@@ -2464,6 +2464,9 @@ async def _run_migrations(conn):
     """
     from sqlalchemy import text
 
+    # Printhok: before anything else touches notification_live_activities.
+    await _migrate_retire_printhok_b9_live_activities(conn)
+
     # Existing PostgreSQL databases predate the finance ORM tables. These must
     # exist before any ALTER TABLE / CREATE INDEX statements below reference
     # them. Fresh installs remain idempotent because create_all() runs first.
@@ -7341,6 +7344,38 @@ async def _migrate_supplier_name_key(conn) -> None:
     # Supplier.name is what writes it.
     if not is_sqlite():
         await _safe_execute(conn, "ALTER TABLE suppliers ALTER COLUMN name_key SET NOT NULL")
+
+
+async def _migrate_retire_printhok_b9_live_activities(conn) -> None:
+    """Replace the fork's own ``notification_live_activities`` table with upstream's.
+
+    Printhok's B9 (a Notify Live Activity provider, ported from Printbuddy)
+    created a table of this name before upstream shipped native Notify! in
+    v1.3.0 under the same name and an incompatible schema. B9 was dropped in
+    favour of upstream's, but ``create_all()`` skips a table that exists, so a
+    database that ran B9 keeps the old shape and upstream's worker would write
+    into it. The fork's shape is recognised by ``subtask_id`` without
+    ``print_key``; its rows only tracked tiles in flight, so the table is
+    dropped and recreated from the model. Any other shape is left alone.
+    """
+    from sqlalchemy import text
+
+    if is_sqlite():
+        result = await conn.execute(text("PRAGMA table_info(notification_live_activities)"))
+        columns = {row[1] for row in result}
+    else:
+        result = await conn.execute(
+            text("SELECT column_name FROM information_schema.columns WHERE table_name = 'notification_live_activities'")
+        )
+        columns = {row[0] for row in result}
+    if "subtask_id" not in columns or "print_key" in columns:
+        return
+
+    from backend.app.models.notification_live_activity import NotificationLiveActivity
+
+    logger.warning("Replacing the Printhok B9 notification_live_activities table with upstream's Notify! schema")
+    await conn.run_sync(lambda sync_conn: NotificationLiveActivity.__table__.drop(sync_conn))
+    await conn.run_sync(lambda sync_conn: NotificationLiveActivity.__table__.create(sync_conn))
 
 
 async def _migrate_create_pending_slot_assignment_table(conn) -> None:
