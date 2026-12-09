@@ -303,6 +303,7 @@ export default {
       deleted: 'Posizioni eliminate: {{count}}',
       moved: 'Stampanti spostate: {{count}}',
       failed: 'Impossibile salvare la modifica: {{error}}',
+    },
     // TV / kiosk mode (voron B10)
     tv: {
       title: 'Stamperia',

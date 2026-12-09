@@ -303,6 +303,7 @@ export default {
       deleted: 'Standorte gelöscht: {{count}}',
       moved: 'Drucker verschoben: {{count}}',
       failed: 'Die Änderung konnte nicht gespeichert werden: {{error}}',
+    },
     // TV / kiosk mode (voron B10)
     tv: {
       title: 'Druckfarm',

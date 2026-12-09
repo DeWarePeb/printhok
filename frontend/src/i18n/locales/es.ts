@@ -303,6 +303,7 @@ export default {
       deleted: 'Ubicaciones eliminadas: {{count}}',
       moved: 'Impresoras movidas: {{count}}',
       failed: 'No se pudo guardar el cambio: {{error}}',
+    },
     // TV / kiosk mode (voron B10)
     tv: {
       title: 'Taller de impresión',

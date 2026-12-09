@@ -303,6 +303,7 @@ export default {
       deleted: '已删除位置：{{count}}',
       moved: '已移动打印机：{{count}} 台',
       failed: '无法保存更改：{{error}}',
+    },
     // TV / kiosk mode (voron B10)
     tv: {
       title: '打印农场',

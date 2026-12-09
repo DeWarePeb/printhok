@@ -303,6 +303,7 @@ export default {
       deleted: "Удалено расположений: {{count}}",
       moved: "Перемещено принтеров: {{count}}",
       failed: "Не удалось сохранить изменение: {{error}}",
+    },
     // TV / kiosk mode (voron B10)
     tv: {
       title: 'Печатная ферма',

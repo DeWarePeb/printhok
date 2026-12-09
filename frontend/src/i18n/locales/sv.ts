@@ -7168,7 +7168,6 @@ errors: {
       bark: 'Bark',
       gotify: 'Gotify',
       // Voron patch series (fork): Swedish for the fork's own keys
-      notify: 'Notify',
     },
     // Provider descriptions
     providerDescriptions: {
@@ -7184,7 +7183,6 @@ errors: {
       bark: 'iOS push-notiser via Bark (självhostbar)',
       gotify: 'Push-notiser via din egen Gotify-server',
       // Voron patch series (fork): Swedish for the fork's own keys
-      notify: 'iOS-pushnotiser via appen Notify, med en ruta för utskriftsförloppet i Dynamic Island',
     },
     // NotificationProviderCard
     lastSuccess: 'Senast: {{date}}',

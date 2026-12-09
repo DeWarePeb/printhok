@@ -302,6 +302,7 @@ export default {
       deleted: '削除した場所: {{count}}',
       moved: '移動したプリンター: {{count}} 台',
       failed: '変更を保存できませんでした: {{error}}',
+    },
     // TV / kiosk mode (voron B10)
     tv: {
       title: 'プリントファーム',

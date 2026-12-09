@@ -297,6 +297,7 @@ export default {
       deleted: '삭제된 위치: {{count}}',
       moved: '이동한 프린터: {{count}}대',
       failed: '변경 사항을 저장하지 못했습니다: {{error}}',
+    },
     // TV / kiosk mode (voron B10)
     tv: {
       title: '프린트 팜',

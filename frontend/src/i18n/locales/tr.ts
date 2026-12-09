@@ -303,6 +303,7 @@ export default {
       deleted: 'Silinen konum: {{count}}',
       moved: 'Taşınan yazıcı: {{count}}',
       failed: 'Değişiklik kaydedilemedi: {{error}}',
+    },
     // TV / kiosk mode (voron B10)
     tv: {
       title: 'Baskı çiftliği',

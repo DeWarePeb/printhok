@@ -309,6 +309,7 @@ export default {
       deleted: "Видалено розташувань: {{count}}",
       moved: "Переміщено принтерів: {{count}}",
       failed: "Не вдалося зберегти зміну: {{error}}",
+    },
     // TV / kiosk mode (voron B10)
     tv: {
       title: 'Друкарська ферма',
