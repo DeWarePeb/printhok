@@ -2826,7 +2826,15 @@ async def list_pending_slot_assignments(
 
 
 def _pending_in_scope(assignment, printer_scope: PrinterScope) -> bool:
-    """A request is visible when both the printer it waits on and the one it landed on are."""
+    """A request is visible when both the printer it waits on and the one it landed on are.
+
+    An "any printer" request that has not landed yet belongs to no printer, so
+    only an unrestricted caller sees it, as only one can create it.
+    """
+    if printer_scope.is_unrestricted:
+        return True
+    if assignment.printer_id is None and assignment.assigned_printer_id is None:
+        return False
     return printer_scope.allows(assignment.printer_id) and printer_scope.allows(assignment.assigned_printer_id)
 
 
