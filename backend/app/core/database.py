@@ -2527,7 +2527,15 @@ async def _run_migrations(conn):
 
     # Migration: Add on_print_stopped column to notification_providers
     await _safe_execute(conn, "ALTER TABLE notification_providers ADD COLUMN on_print_stopped BOOLEAN DEFAULT 1")
-    await _safe_execute(conn, "ALTER TABLE notification_providers ADD COLUMN on_print_almost_done BOOLEAN DEFAULT 0")
+    # Postgres rejects `DEFAULT 0` for BOOLEAN; branch on dialect like filament_short.
+    if is_sqlite():
+        await _safe_execute(
+            conn, "ALTER TABLE notification_providers ADD COLUMN on_print_almost_done BOOLEAN DEFAULT 0"
+        )
+    else:
+        await _safe_execute(
+            conn, "ALTER TABLE notification_providers ADD COLUMN on_print_almost_done BOOLEAN DEFAULT false"
+        )
     await _safe_execute(conn, "ALTER TABLE notification_providers ADD COLUMN printer_ids TEXT")
 
     # Migration: Add source_3mf_path column to print_archives
