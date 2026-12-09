@@ -35,7 +35,7 @@ def _applied(client=None):
 def test_objects_become_the_ids_the_skip_ui_posts_back():
     client = _applied()
 
-    assert client.state.printable_objects_count == 3
+    assert len(client.state.printable_objects) == 3
     assert client.state.printable_objects[0] == {"name": "BENCHY_ID_0", "x": 100.0, "y": 100.0}
     assert client.state.printable_objects[2]["name"] == "BENCHY_ID_2"
 
@@ -82,4 +82,4 @@ def test_an_object_list_without_polygons_leaves_the_bbox_alone():
     _applied(client)
 
     assert getattr(client.state, "printable_objects_bbox_all", None) is None
-    assert client.state.printable_objects_count == 1
+    assert len(client.state.printable_objects) == 1
