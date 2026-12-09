@@ -19,9 +19,8 @@ from backend.app.services.bambu_mqtt import (
     PrinterState,
     get_stage_name,
 )
-from backend.app.services.pause_eta import next_pause
-from backend.app.utils.ams_humidity import ams_humidity_percent
 from backend.app.services.moonraker_client import MoonrakerClient
+from backend.app.services.pause_eta import next_pause
 from backend.app.services.prusalink_client import PrusaLinkClient
 from backend.app.utils.ams_humidity import ams_humidity_percent
 from backend.app.utils.kprofile_lookup import build_slot_k_resolver

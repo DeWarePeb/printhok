@@ -5568,8 +5568,8 @@ function PrinterCard({
                       const cardAms3h = isAms3hUnit(ams);
                       const cardLabel = getAmsLabel(ams.id, ams.ams_type);
                       // A Klipper MMU (voron patch series) has as many slots as it has gates.
-                     const klipperSlots = printer.provider === 'klipper' ? Math.max(1, ams.tray.length) : null;
-                     const slotIndexes = Array.from({ length: klipperSlots ?? amsUnitSlotCount(ams) }, (_, slotIdx) => slotIdx);
+                      const klipperSlots = printer.provider === 'klipper' ? Math.max(1, ams.tray.length) : null;
+                      const slotIndexes = Array.from({ length: klipperSlots ?? amsUnitSlotCount(ams) }, (_, slotIdx) => slotIdx);
                       // The AMS 3H dryer box around its two back-row slots, with the
                       // dryer's own humidity and temperature.
                       const ams3hDrySlots = cardAms3h ? (ams.dryer_slots ?? []) : [];

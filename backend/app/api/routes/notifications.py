@@ -245,6 +245,8 @@ def _ensure_target_in_scope(printer_id: int | None, printer_scope: PrinterScope)
     if printer_id is None:
         raise HTTPException(status_code=400, detail="Choose one of your printers for this provider")
     printer_scope.ensure(printer_id)
+
+
 async def _validated_printer_ids(db: AsyncSession, printer_ids: list[int]) -> list[int]:
     """Dedupe and check that every selected printer exists (400 otherwise)."""
     unique_ids = sorted(set(printer_ids))
