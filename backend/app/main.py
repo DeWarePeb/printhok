@@ -3466,6 +3466,9 @@ async def on_ams_change(printer_id: int, ams_data: list):
     # Spools whose tag this pass assigned to a slot; their other slots are
     # released below, once this printer's lock is let go (#3427).
     rfid_assigned: list[tuple[int, tuple[int, int, int]]] = []
+    # Trays a pending "next loaded slot" request owns (voron B8); completed
+    # below, once this printer's lock is let go.
+    pending_claims: list[tuple[int, int, dict]] = []
 
     # Auto-manage inventory spools from AMS tray data (skip if Spoolman manages AMS).
     # Serialised per-printer via services/ams_assignment_lock: MQTT bursts can deliver
@@ -3580,14 +3583,16 @@ async def on_ams_change(printer_id: int, ams_data: list):
                         # this tray before the RFID path gets to see it (voron B8).
                         # The service refuses trays whose tag belongs to another
                         # inventory spool, so RFID auto-assign still wins those.
+                        # The assignment itself runs below, once this printer's
+                        # lock is let go: it goes through the assign route,
+                        # which takes the same lock.
                         try:
                             from backend.app.services.pending_slot_assignment import (
-                                try_complete_pending_assignment,
+                                pending_request_claims_tray,
                             )
 
-                            if await try_complete_pending_assignment(
-                                db, printer_id=printer_id, ams_id=ams_id, tray_id=tray_id, tray=tray
-                            ):
+                            if await pending_request_claims_tray(db, printer_id=printer_id, tray=tray):
+                                pending_claims.append((ams_id, tray_id, tray))
                                 _clear_unknown_tag_dedup(printer_id, ams_id, tray_id)
                                 continue
                         except Exception:
@@ -3684,6 +3689,23 @@ async def on_ams_change(printer_id: int, ams_data: list):
                         # ghost spools with empty tags on every confirm.
     except Exception as e:
         logger.warning("RFID spool auto-assign failed: %s", e, exc_info=True)
+
+    if pending_claims:
+        from backend.app.services.pending_slot_assignment import try_complete_pending_assignment
+
+        for ams_id, tray_id, tray in pending_claims:
+            try:
+                async with async_session() as db:
+                    await try_complete_pending_assignment(
+                        db, printer_id=printer_id, ams_id=ams_id, tray_id=tray_id, tray=tray
+                    )
+            except Exception:
+                logger.exception(
+                    "Pending slot assignment failed for printer %d AMS%d-T%d",
+                    printer_id,
+                    ams_id,
+                    tray_id,
+                )
 
     if rfid_assigned:
         from backend.app.services.spool_relocation import INTERNAL, release_other_slots

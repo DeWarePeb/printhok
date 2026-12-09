@@ -189,6 +189,29 @@ class TestTrayMatching:
         # The newer request is still waiting for the next tray.
         assert [r.spool_id for r in await svc.list_assignments(db_session)] == [newer.id]
 
+    async def test_tray_queued_twice_takes_only_one_spool(self, db_session, spool_factory, printer_factory):
+        """An AMS burst queues a loaded tray twice: the second completion finds the
+        slot taken and leaves the next waiting spool for the next tray."""
+        printer = await printer_factory()
+        older = await spool_factory(color_name="Older")
+        newer = await spool_factory(color_name="Newer")
+        first = await svc.create_pending_assignment(
+            db_session, spool_id=older.id, printer_id=printer.id, timeout_seconds=600
+        )
+        first.created_at = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(seconds=30)
+        await db_session.commit()
+        await svc.create_pending_assignment(db_session, spool_id=newer.id, printer_id=printer.id, timeout_seconds=600)
+        assert await svc.pending_request_claims_tray(db_session, printer_id=printer.id, tray=GENERIC_TRAY)
+
+        for _ in range(2):
+            await svc.try_complete_pending_assignment(
+                db_session, printer_id=printer.id, ams_id=0, tray_id=1, tray=GENERIC_TRAY
+            )
+
+        rows = await _slot_rows(db_session)
+        assert [(r.spool_id, r.ams_id, r.tray_id) for r in rows] == [(older.id, 0, 1)]
+        assert [r.spool_id for r in await svc.list_assignments(db_session)] == [newer.id]
+
     async def test_request_for_another_printer_is_ignored(self, db_session, spool_factory, printer_factory):
         p1 = await printer_factory(name="P2S")
         p2 = await printer_factory(name="X2D")

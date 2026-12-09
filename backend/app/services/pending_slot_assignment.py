@@ -4,10 +4,15 @@ Lifecycle of "assign this spool to the next slot that gets loaded":
 
 * ``create_pending_assignment`` — mark a spool; an older pending mark on the
   same spool is replaced.
-* ``try_complete_pending_assignment`` — called from ``on_ams_change`` for a
-  tray that just reported filament and has no assignment yet. Picks the
-  oldest matching request and runs the normal ``assign_spool`` route handler
-  so the slot gets the spool's filament settings exactly like a manual assign.
+* ``pending_request_claims_tray`` — asked by ``on_ams_change``, under the
+  printer's assignment lock, for a tray that just reported filament and has
+  no assignment yet: does a request own it? Then the RFID path leaves it be.
+* ``try_complete_pending_assignment`` — run by ``on_ams_change`` for those
+  trays once that lock is let go. Picks the oldest matching request and runs
+  the normal ``assign_spool`` route handler so the slot gets the spool's
+  filament settings exactly like a manual assign. That handler takes the same
+  per-printer lock (upstream SA-5), which is not reentrant: called from
+  inside the locked AMS pass it waited on itself forever.
 * ``cancel_pending_assignment`` / ``list_assignments`` — UI plumbing.
 
 Timeouts are lazy: any read path first flips over-age pending rows to
@@ -19,6 +24,7 @@ and rewritten against Bambuddy's RFID auto-assign path.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from datetime import datetime, timezone
 
@@ -36,12 +42,29 @@ from backend.app.models.pending_slot_assignment import (
 )
 from backend.app.models.printer import Printer
 from backend.app.models.spool import Spool
+from backend.app.models.spool_assignment import SpoolAssignment
 from backend.app.models.supplier import SpoolSupplier
 from backend.app.services.spool_tag_matcher import get_spool_by_tag, is_valid_tag, link_tag_to_inventory_spool
 
 logger = logging.getLogger(__name__)
 
 WS_EVENT = "pending_slot_assignment_changed"
+
+# One completion per printer at a time. The AMS pass only decides that a
+# request owns a tray; the completion runs after it lets go of the printer's
+# assignment lock, so a burst of AMS pushes can queue the same tray twice. The
+# second completion, served after the first, finds the slot taken and stops
+# instead of putting the next waiting spool in it. Taken before the
+# assignment lock (inside assign_spool), never while holding it.
+_completion_locks: dict[int, asyncio.Lock] = {}
+
+
+def _completion_lock(printer_id: int) -> asyncio.Lock:
+    lock = _completion_locks.get(printer_id)
+    if lock is None:
+        lock = asyncio.Lock()
+        _completion_locks[printer_id] = lock
+    return lock
 
 
 class PendingAssignmentError(ValueError):
@@ -254,18 +277,12 @@ async def _pick_candidate(
     return None, False
 
 
-async def try_complete_pending_assignment(
-    db: AsyncSession,
-    *,
-    printer_id: int,
-    ams_id: int,
-    tray_id: int,
-    tray: dict,
-) -> PendingSlotAssignment | None:
-    """Complete the oldest matching request for a tray that just reported filament.
+async def _match_request(
+    db: AsyncSession, printer_id: int, tray: dict
+) -> tuple[PendingSlotAssignment | None, bool, bool]:
+    """The request a tray of *printer_id* completes, as ``_pick_candidate`` picks it.
 
-    Returns the completed row, or None when nothing was waiting for this tray.
-    The caller must already have established that the slot has no assignment.
+    Third value: whether any request was waiting for this printer at all.
     """
     await expire_stale(db)
     result = await db.execute(
@@ -279,9 +296,64 @@ async def try_complete_pending_assignment(
     )
     candidates = list(result.scalars().all())
     if not candidates:
+        return None, False, False
+    assignment, link_tag = await _pick_candidate(db, candidates, tray)
+    return assignment, link_tag, True
+
+
+async def pending_request_claims_tray(db: AsyncSession, *, printer_id: int, tray: dict) -> bool:
+    """True when a waiting request would take this freshly loaded tray.
+
+    Read-only apart from the lazy timeout, so ``on_ams_change`` can ask under
+    the printer's assignment lock and leave the tray to
+    ``try_complete_pending_assignment`` once the lock is released.
+    """
+    assignment, _, _ = await _match_request(db, printer_id, tray)
+    return assignment is not None
+
+
+async def try_complete_pending_assignment(
+    db: AsyncSession,
+    *,
+    printer_id: int,
+    ams_id: int,
+    tray_id: int,
+    tray: dict,
+) -> PendingSlotAssignment | None:
+    """Complete the oldest matching request for a tray that just reported filament.
+
+    Returns the completed row, or None when nothing was waiting for this tray
+    or the slot has an assignment by now. Must not be called while holding the
+    printer's assignment lock: ``assign_spool`` takes it.
+    """
+    async with _completion_lock(printer_id):
+        return await _complete(db, printer_id=printer_id, ams_id=ams_id, tray_id=tray_id, tray=tray)
+
+
+async def _complete(
+    db: AsyncSession,
+    *,
+    printer_id: int,
+    ams_id: int,
+    tray_id: int,
+    tray: dict,
+) -> PendingSlotAssignment | None:
+    assignment, link_tag, any_waiting = await _match_request(db, printer_id, tray)
+    if not any_waiting:
         return None
 
-    assignment, link_tag = await _pick_candidate(db, candidates, tray)
+    # Assigned since the AMS pass looked: by an earlier completion for the same
+    # tray (an AMS burst queues it twice) or by hand. Never replace it.
+    taken = await db.execute(
+        select(SpoolAssignment.id).where(
+            SpoolAssignment.printer_id == printer_id,
+            SpoolAssignment.ams_id == ams_id,
+            SpoolAssignment.tray_id == tray_id,
+        )
+    )
+    if taken.first() is not None:
+        return None
+
     if assignment is None:
         logger.info(
             "Printer %d AMS%d-T%d loaded but no pending request matches (tag=%s uuid=%s)",
