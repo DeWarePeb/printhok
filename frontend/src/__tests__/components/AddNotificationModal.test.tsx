@@ -1239,7 +1239,7 @@ describe('AddNotificationModal — Notify!', () => {
     expect(screen.getByText(/iOS refreshes roughly every 15 minutes or longer/)).toBeInTheDocument();
     expect(screen.getByText(/Only active printers outside maintenance mode receive widgets/)).toBeInTheDocument();
     expect(screen.getByText(/Notify! allows 10 widgets per device in total/)).toBeInTheDocument();
-    expect(screen.getByDisplayValue('All printers')).toBeEnabled();
+    expect(screen.getByRole('checkbox', { name: 'All printers' })).toBeEnabled(); // Printhok: checkbox list, not a select
     await user.click(widgetsSwitch());
     await user.click(screen.getByRole('button', { name: /^save$/i }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
