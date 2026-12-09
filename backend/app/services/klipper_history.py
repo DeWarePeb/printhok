@@ -57,6 +57,11 @@ _PAGE_SIZE = 100
 SUBTASK_PREFIX = "moonraker:"
 
 
+def _as_dict(value: Any) -> dict[str, Any]:
+    """A JSON object from the printer, or an empty one when it sent anything else."""
+    return value if isinstance(value, dict) else {}
+
+
 def _subtask_id(job_id: Any) -> str:
     return f"{SUBTASK_PREFIX}{job_id}"
 
@@ -114,7 +119,7 @@ def archive_from_job(printer_id: int, job: dict[str, Any]) -> PrintArchive | Non
 
     filename = str(job.get("filename") or "").strip()
     base = filename.rsplit("/", 1)[-1] or "print.gcode"
-    metadata = job.get("metadata") if isinstance(job.get("metadata"), dict) else {}
+    metadata = _as_dict(job.get("metadata"))
 
     started_at = _at(job.get("start_time"))
     completed_at = _at(job.get("end_time"))

@@ -98,7 +98,7 @@ def _active_tray(state) -> dict | None:
 @router.get("/printers")
 async def list_tv_printers(
     _: None = RequireTvTokenIfAuthEnabled,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
 ) -> list[dict]:
     """Every active printer plus the fields one TV tile draws.
 

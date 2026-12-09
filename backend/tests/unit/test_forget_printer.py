@@ -71,6 +71,7 @@ def _entries(printer_id: int) -> dict[str, tuple]:
         "_printer_kprofiles_primed_since_connect": (printer_id, True),
         "_last_progress_milestone": (printer_id, 50),
         "_first_layer_notified": (printer_id, True),
+        "_print_almost_done_notified": (printer_id, True),  # Printhok
         "_unauthorized_print_kill_sent": (printer_id, None),
         "_kill_switch_notification_tasks": (printer_id, _sleeper()),
         "_empty_subtask_id_since": (printer_id, 1.0),

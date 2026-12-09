@@ -387,6 +387,14 @@ class MQTTBridge:
             logger.exception("[%s] MQTT bridge: get_client failed", self.vp_name)
             return
 
+        # Printhok: a Klipper or PrusaLink printer has no Bambu MQTT stream to
+        # bridge; its __getattr__ stub would accept the handler and never call it.
+        from backend.app.services.moonraker_client import MoonrakerClient
+        from backend.app.services.prusalink_client import PrusaLinkClient
+
+        if isinstance(current, (MoonrakerClient, PrusaLinkClient)):
+            current = None
+
         if current is self._target_client:
             # Same client object — but `ip_address` can fill in *after* the
             # initial bind (e.g. DB row had a stale/empty value until the

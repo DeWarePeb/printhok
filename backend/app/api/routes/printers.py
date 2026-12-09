@@ -101,6 +101,7 @@ from backend.app.services.print_storage import ftp_probe_paths, print_file_reach
 from backend.app.services.printer_diagnostic import run_connection_diagnostic
 from backend.app.services.printer_file_cache import printer_file_cache
 from backend.app.services.printer_manager import (
+    FORK_PROVIDER_CLIENTS,
     ams_units_to_dicts,
     display_temperatures,
     drying_screen_only,
@@ -239,6 +240,8 @@ async def create_printer(
     if printer_data.provider == "klipper":
         # Voron patch series: probe Moonraker instead of MQTT, and prefill the
         # external camera from Moonraker's webcam list when the user left it empty.
+        if not printer_data.api_url:
+            raise HTTPException(400, "Enter the printer's URL")
         test_result = await asyncio.to_thread(probe_moonraker, printer_data.api_url, printer_data.auth_token)
         if not test_result.get("success"):
             raise HTTPException(
@@ -256,6 +259,8 @@ async def create_printer(
             printer_data.external_camera_enabled = True
     elif printer_data.provider == "prusalink":
         # A Prusa: probe PrusaLink. It has no webcam list to prefill from.
+        if not printer_data.api_url:
+            raise HTTPException(400, "Enter the printer's URL")
         test_result = await asyncio.to_thread(probe_prusalink, printer_data.api_url, printer_data.auth_token)
         if not test_result.get("success"):
             raise HTTPException(
@@ -1903,7 +1908,7 @@ async def list_printer_files(
 
     if getattr(printer, "provider", "bambu") == "klipper":
         # Voron patch series: Moonraker's gcodes root instead of FTPS.
-        client = printer_manager.get_client(printer_id)
+        client = printer_manager.get_fork_client(printer_id)
         if client is None:
             return {"path": path, "files": [], "warnings": ["printer_unavailable"]}
         try:
@@ -1955,7 +1960,7 @@ async def download_printer_file(
 
     if getattr(printer, "provider", "bambu") == "klipper":
         # Voron patch series: stream the file straight out of Moonraker.
-        client = printer_manager.get_client(printer_id)
+        client = printer_manager.get_fork_client(printer_id)
         if client is None:
             raise HTTPException(503, "Printer is not connected")
         try:
@@ -2504,7 +2509,7 @@ async def delete_printer_file(
 
     if getattr(printer, "provider", "bambu") == "klipper":
         # Voron patch series: Moonraker delete instead of FTPS.
-        client = printer_manager.get_client(printer_id)
+        client = printer_manager.get_fork_client(printer_id)
         if client is None or not await asyncio.to_thread(client.delete_file, path):
             raise HTTPException(404, f"File not found on printer: {path}")
         return {"status": "deleted", "path": path}
@@ -2540,7 +2545,7 @@ async def print_printer_file(
         raise HTTPException(400, "Starting a file from printer storage is only supported on Klipper printers")
     if not path.lower().endswith(".gcode"):
         raise HTTPException(400, "Only .gcode files can be started on a Klipper printer")
-    client = printer_manager.get_client(printer_id)
+    client = printer_manager.get_fork_client(printer_id)
     if client is None:
         raise HTTPException(503, "Printer is not connected")
     if printer_manager.is_print_active(printer_id):
@@ -2579,7 +2584,7 @@ async def import_klipper_history(
     printer_id: int,
     limit: int = 500,
     _=RequirePermissionIfAuthEnabled(Permission.ARCHIVES_CREATE),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
 ):
     """Import past jobs from Moonraker's history into the archive (Voron patch series).
 
@@ -2696,7 +2701,7 @@ async def get_printer_storage(
     printer = await _load_printer_or_404(printer_id)
 
     if getattr(printer, "provider", "bambu") in ("klipper", "prusalink"):
-        client = printer_manager.get_client(printer_id)
+        client = printer_manager.get_fork_client(printer_id)
         if client is None:
             return {"used_bytes": None, "free_bytes": None}
         return await asyncio.to_thread(client.get_storage_info)
@@ -5212,6 +5217,8 @@ async def refresh_ams_slot(
         raise HTTPException(404, "Printer not found")
 
     client = printer_manager.get_client(printer_id)
+    if isinstance(client, FORK_PROVIDER_CLIENTS):
+        raise HTTPException(400, "Re-reading RFID is only available on Bambu Lab printers")
     if not client:
         raise HTTPException(400, "Printer not connected")
 

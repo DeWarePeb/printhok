@@ -173,6 +173,7 @@ from backend.app.services.print_storage import (
     print_file_reachable_over_ftp,
 )
 from backend.app.services.printer_manager import (
+    FORK_PROVIDER_CLIENTS,
     init_printer_connections,
     parse_plate_id,
     printer_manager,
@@ -1535,6 +1536,7 @@ async def forget_printer(printer_id: int) -> None:
         _printer_kprofiles_primed_since_connect,
         _last_progress_milestone,
         _first_layer_notified,
+        _print_almost_done_notified,  # Printhok: the 97% notification
         _kill_switch_notification_tasks,
         _empty_subtask_id_since,
         _notified_hms_errors,
@@ -9303,7 +9305,8 @@ async def prime_kprofile_table(printer_id: int) -> int:
     """
     client = printer_manager.get_client(printer_id)
     state = printer_manager.get_status(printer_id)
-    if client is None or state is None or not state.connected:
+    # A Klipper or PrusaLink printer has no K-profile table to prime.
+    if client is None or isinstance(client, FORK_PROVIDER_CLIENTS) or state is None or not state.connected:
         return 0
 
     # Deduplicated, order preserved: a dual-nozzle printer with two 0.4s should
