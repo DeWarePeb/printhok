@@ -3339,7 +3339,8 @@ async def _run_migrations(conn):
 
     # Migration (voron patch series): provider columns on printers. Existing
     # rows default to "bambu" so nothing changes for a Bambu-only install.
-    await _safe_execute(conn, "ALTER TABLE printers ADD COLUMN provider VARCHAR(20) DEFAULT 'bambu'")
+    # NOT NULL like the model (Mapped[str]); the default fills existing rows.
+    await _safe_execute(conn, "ALTER TABLE printers ADD COLUMN provider VARCHAR(20) NOT NULL DEFAULT 'bambu'")
     await _safe_execute(conn, "ALTER TABLE printers ADD COLUMN api_url VARCHAR(500)")
     await _safe_execute(conn, "ALTER TABLE printers ADD COLUMN auth_token VARCHAR(500)")
     await _safe_execute(conn, "ALTER TABLE printers ADD COLUMN provider_options TEXT")
