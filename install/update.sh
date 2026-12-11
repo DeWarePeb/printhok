@@ -12,6 +12,9 @@ BAMBUDDY_API_KEY="${BAMBUDDY_API_KEY:-}"
 BACKUP_MODE="${BACKUP_MODE:-auto}" # auto|require|skip
 BACKUP_KEEP_COUNT=5
 FORCE="${FORCE:-0}"
+# The user the service runs as; empty means the unit's User=. git, pip and npm
+# run as this user so the checkout stays theirs (see run_as_service below).
+SERVICE_USER="${SERVICE_USER:-}"
 
 SERVICE_STOPPED=0
 CODE_UPDATED=0
@@ -32,6 +35,49 @@ die() {
 
 require_cmd() {
   command -v "$1" >/dev/null 2>&1 || die "Missing required command: $1"
+}
+
+# Printhok: this script runs as root, and so did every git, pip and npm step in
+# it. Each one left root-owned files in an install the service user owns, and
+# the in-app updater, which runs as that user, then failed on the first one it
+# had to touch ("Permission denied" under .git/logs). So those steps run as the
+# service user; root keeps only what needs it: systemctl and the unit file.
+SERVICE_GROUP=""
+SERVICE_HOME=""
+
+resolve_service_user() {
+  if [ -z "$SERVICE_USER" ]; then
+    SERVICE_USER="$(systemctl show "$SERVICE_NAME" --property=User --value 2>/dev/null || true)"
+  fi
+  # A unit without User= runs as root, and so does everything here, as before.
+  [ -n "$SERVICE_USER" ] || SERVICE_USER=root
+  id "$SERVICE_USER" >/dev/null 2>&1 || die "Service user '$SERVICE_USER' does not exist (set SERVICE_USER=...)."
+  SERVICE_GROUP="$(id -gn "$SERVICE_USER")"
+  SERVICE_HOME="$(getent passwd "$SERVICE_USER" | cut -d: -f6)"
+  # npm writes its cache under $HOME; a service user often has none of its own.
+  if [ -z "$SERVICE_HOME" ] || [ ! -d "$SERVICE_HOME" ]; then
+    SERVICE_HOME="$INSTALL_DIR"
+  fi
+}
+
+run_as_service() {
+  if [ "$SERVICE_USER" = "root" ]; then
+    "$@"
+  else
+    runuser -u "$SERVICE_USER" -- env HOME="$SERVICE_HOME" "$@"
+  fi
+}
+
+# An earlier run of this script (or a git/pip/npm by hand as root) left files
+# the service user cannot write. Give the install back to it, as install.sh
+# set it up, before anything below runs as that user.
+repair_install_ownership() {
+  local stray
+  [ "$SERVICE_USER" != "root" ] || return 0
+  stray="$(find "$INSTALL_DIR" ! -user "$SERVICE_USER" -print 2>/dev/null | wc -l || true)"
+  [ "$stray" -gt 0 ] || return 0
+  log "Giving $stray file(s) in $INSTALL_DIR not owned by $SERVICE_USER back to it"
+  chown -R "$SERVICE_USER:$SERVICE_GROUP" "$INSTALL_DIR"
 }
 
 cleanup_old_backups() {
@@ -139,7 +185,7 @@ on_error() {
   if [ "$SERVICE_STOPPED" -eq 1 ]; then
     if [ "$CODE_UPDATED" -eq 1 ] && [ -n "$old_commit" ]; then
       warn "Update failed after code change, attempting rollback to $old_commit"
-      git reset --hard "$old_commit" || warn "Rollback reset failed"
+      run_as_service git reset --hard "$old_commit" || warn "Rollback reset failed"
     fi
 
     warn "Update failed, attempting to restart service: $SERVICE_NAME"
@@ -180,6 +226,10 @@ create_backup() {
     "$BAMBUDDY_API_URL/settings/backup" \
     --output "$backup_file"; then
     log "Backup created successfully"
+    # Inside the install it belongs to the service user like everything else.
+    case "$BACKUP_DIR" in
+      "$INSTALL_DIR"/*) chown -R "$SERVICE_USER:$SERVICE_GROUP" "$BACKUP_DIR" || true ;;
+    esac
     cleanup_old_backups "$BACKUP_KEEP_COUNT"
     return 0
   fi
@@ -230,8 +280,13 @@ EOF
   exit 1
 fi
 
+resolve_service_user
+[ "$SERVICE_USER" = "root" ] || require_cmd runuser
+log "Running git, pip and npm as $SERVICE_USER"
+repair_install_ownership
+
 if [ -z "$BRANCH" ]; then
-  BRANCH="$(git rev-parse --abbrev-ref HEAD)"
+  BRANCH="$(run_as_service git rev-parse --abbrev-ref HEAD)"
   [ "$BRANCH" = "HEAD" ] && BRANCH="main"
 fi
 
@@ -240,16 +295,16 @@ if [ -z "$load_state" ] || [ "$load_state" = "not-found" ]; then
   die "Service not found: ${SERVICE_NAME}.service"
 fi
 
-old_commit="$(git rev-parse --short HEAD || true)"
+old_commit="$(run_as_service git rev-parse --short HEAD || true)"
 
 log "Fetching latest code from origin/$BRANCH"
-git fetch --prune origin
+run_as_service git fetch --prune origin
 
-remote_commit="$(git rev-parse --short "origin/$BRANCH" || true)"
+remote_commit="$(run_as_service git rev-parse --short "origin/$BRANCH" || true)"
 log "Current commit: ${old_commit:-unknown}"
 log "Remote commit: ${remote_commit:-unknown}"
 
-if git diff --quiet HEAD "origin/$BRANCH"; then
+if run_as_service git diff --quiet HEAD "origin/$BRANCH"; then
   log "You are already running the latest version of Bambuddy."
   read -r -p "Do you want to run the update process anyway? [y/N]: " run_anyway
   case "${run_anyway:-}" in
@@ -264,7 +319,7 @@ else
   esac
 fi
 
-if [ -n "$(git status --porcelain)" ]; then
+if [ -n "$(run_as_service git status --porcelain)" ]; then
   if [ "$FORCE" != "1" ]; then
     read -r -p "Local edits were detected in your installation. Updating now will overwrite those edits. Continue? [y/N]: " answer
     case "${answer:-}" in
@@ -290,7 +345,7 @@ systemctl stop "$SERVICE_NAME"
 SERVICE_STOPPED=1
 
 log "Updating code to origin/$BRANCH"
-git reset --hard "origin/$BRANCH"
+run_as_service git reset --hard "origin/$BRANCH"
 CODE_UPDATED=1
 
 # requirements.lock holds the exact, tested versions; requirements.txt only
@@ -299,7 +354,7 @@ REQUIREMENTS=requirements.lock
 [ -f "$REQUIREMENTS" ] || REQUIREMENTS=requirements.txt
 if [ -x "$VENV_PIP" ] && [ -f "$REQUIREMENTS" ]; then
   log "Updating Python dependencies ($REQUIREMENTS)"
-  "$VENV_PIP" install -r "$REQUIREMENTS"
+  run_as_service "$VENV_PIP" install -r "$REQUIREMENTS"
 else
   warn "Skipping Python dependency update (venv pip or requirements file missing)."
 fi
@@ -309,8 +364,8 @@ if [ -f "$FRONTEND_DIR/package.json" ]; then
     log "Building frontend"
     (
       cd "$FRONTEND_DIR"
-      npm ci
-      npm run build
+      run_as_service npm ci
+      run_as_service npm run build
     )
   else
     warn "Skipping frontend build (npm not installed)."
@@ -326,5 +381,5 @@ systemctl start "$SERVICE_NAME"
 SERVICE_STOPPED=0
 systemctl --no-pager --lines=8 status "$SERVICE_NAME"
 
-new_commit="$(git rev-parse --short HEAD || true)"
+new_commit="$(run_as_service git rev-parse --short HEAD || true)"
 log "Update complete: ${old_commit:-unknown} -> ${new_commit:-unknown}"
