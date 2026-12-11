@@ -6413,6 +6413,7 @@ _PG_COLUMNS_SET_FROM_MODEL = (
     ("print_queue", "preheat_override"),
     ("print_queue", "skip_filament_check"),
     ("printers", "camera_light_auto"),
+    ("printers", "provider"),  # fork: added nullable before e0b97ea
     ("smart_plugs", "auto_off_after_drying"),
     ("smart_plugs", "controls_printer_power"),
     ("smart_plugs", "off_delay_after_drying_minutes"),
