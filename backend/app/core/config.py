@@ -23,7 +23,7 @@ from pydantic_settings import BaseSettings
 # The upstream base this sits on is recorded in NOTICE-modifications.md and
 # docs/printhok/features.md, which is where it belongs — it changes on rebase,
 # not on release.
-APP_VERSION = "1.0.0b2"
+APP_VERSION = "1.0.0b3"
 # Voron patch series: the repository the in-app updater checks releases against
 # and, crucially, the one it will reset the working tree to.
 #
