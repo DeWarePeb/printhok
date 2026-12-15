@@ -218,7 +218,7 @@ import { PrinterHASensorRow } from '../components/PrinterHASensorRow';
 import { AMSHistoryModal } from '../components/AMSHistoryModal';
 import { AmsBackupModal } from '../components/AmsBackupModal';
 import { HeaterHistoryModal } from '../components/HeaterHistoryModal';
-import type { DryingPlan, HeaterSensorKind } from '../api/client';
+import type { DryingPlan, HeaterSensorKind, XtoolPairResult } from '../api/client';
 import { FilamentHoverCard, EmptySlotHoverCard } from '../components/FilamentHoverCard';
 import { AssignSpoolModal } from '../components/AssignSpoolModal';
 import { DRYING_CONTROL_HEIGHT, DRYING_FOCUS_RING, DRYING_TOUCH_HEIGHT, DryerSlotTiles, DryerSlotsHeader, DryingPlanSummary, DryingStatusView, type DryerTile } from '../components/DryingPopoverParts';
@@ -4849,6 +4849,14 @@ function PrinterCard({
                       PrusaLink
                     </span>
                   )}
+                  {printer.provider === 'xtool' && (
+                    <span
+                      className="ml-1.5 px-1.5 py-0.5 rounded text-[10px] uppercase tracking-wider bg-bambu-dark-tertiary text-bambu-gray align-middle"
+                      title={printer.api_url || 'xTool'}
+                    >
+                      xTool
+                    </span>
+                  )}
                   {/* Nozzle Info - only in expanded. Every fitted size, not
                       just nozzles[0]: the array is indexed by extruder, so on a
                       dual-nozzle machine with two sizes fitted showing the
@@ -4930,7 +4938,7 @@ function PrinterCard({
                 </p>
               )}
               {/* Run connection diagnostic — offered once the printer is known to be offline, NOT in maintenance */}
-              {printer.is_active !== false && connectionState === 'offline' && printer.provider !== 'klipper' && printer.provider !== 'prusalink' && (
+              {printer.is_active !== false && connectionState === 'offline' && printer.provider !== 'klipper' && printer.provider !== 'prusalink' && printer.provider !== 'xtool' && (
                 <button
                   onClick={() => setShowDiagnostic(true)}
                   className="flex items-center gap-1 px-2 py-1 rounded-full text-xs cursor-pointer bg-bambu-dark-tertiary text-bambu-gray hover:text-white transition-colors"
@@ -4939,6 +4947,11 @@ function PrinterCard({
                   <Stethoscope className="w-[var(--pc-i3,0.75rem)] h-[var(--pc-i3,0.75rem)]" />
                   {t('diagnostic.runButton')}
                 </button>
+              )}
+              {/* An xTool laser that forgot its token stops asking (each try would
+                  put it in its pairing screen), so offline can mean "pair again". */}
+              {printer.is_active !== false && connectionState === 'offline' && printer.provider === 'xtool' && (
+                <p className="w-full text-xs text-bambu-gray break-words">{t('printers.xtoolOfflineHint')}</p>
               )}
               {/* Network connection indicator */}
               {status?.connected && status?.wired_network && (
@@ -5521,8 +5534,8 @@ function PrinterCard({
               </>
             )}
 
-            {/* Temperatures */}
-            {status.temperatures && viewMode === 'expanded' && (() => {
+            {/* Temperatures — a laser has none to show (G1) */}
+            {status.temperatures && printer.provider !== 'xtool' && viewMode === 'expanded' && (() => {
               // Use actual heater states from MQTT stream
               const nozzleHeating = status.temperatures.nozzle_heating || status.temperatures.nozzle_2_heating || false;
               const bedHeating = status.temperatures.bed_heating || false;
@@ -9249,6 +9262,77 @@ function AccessCodeInput({
   );
 }
 
+// Pairing an xTool laser (G1): the laser hands out its token only after its
+// button is pressed, and while it waits any request from another client (Home
+// Assistant polls every few seconds) breaks the pairing. So the step says to
+// disable Home Assistant's xTool entry first, then waits up to a minute.
+function XtoolPairStep({
+  address,
+  paired,
+  onPaired,
+  buttonLabel,
+}: {
+  address: string;
+  paired: boolean;
+  onPaired: (result: XtoolPairResult) => void;
+  buttonLabel?: string;
+}) {
+  const { t } = useTranslation();
+  const [pairing, setPairing] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+
+  const pair = async () => {
+    setPairing(true);
+    setFailure(null);
+    try {
+      const result = await api.pairXtool(address.trim());
+      if (result.success) {
+        onPaired(result);
+      } else {
+        setFailure(result.message);
+      }
+    } catch (err) {
+      setFailure(err instanceof Error ? err.message : String(err));
+    } finally {
+      setPairing(false);
+    }
+  };
+
+  return (
+    <div className="space-y-2 rounded-lg border border-bambu-dark-tertiary bg-bambu-dark p-3">
+      <p className="text-xs text-bambu-gray">{t('printers.modal.xtoolPairHelp')}</p>
+      <Button type="button" variant="secondary" onClick={pair} disabled={pairing || !address.trim()} className="w-full">
+        {pairing ? (
+          <>
+            <Loader2 className="w-4 h-4 animate-spin" />
+            {t('printers.modal.xtoolPairing')}
+          </>
+        ) : (
+          <>
+            <KeyRound className="w-4 h-4" />
+            {buttonLabel ?? t('printers.modal.xtoolPair')}
+          </>
+        )}
+      </Button>
+      {paired && !pairing && (
+        <p className="flex items-center gap-1 text-xs text-status-ok">
+          <CheckCircle className="w-3.5 h-3.5" />
+          {t('printers.modal.xtoolPaired')}
+        </p>
+      )}
+      {failure && !pairing && (
+        <div className="text-xs text-red-700 dark:text-red-400">
+          <p className="flex items-center gap-1 font-medium">
+            <AlertTriangle className="w-3.5 h-3.5" />
+            {t('printers.modal.xtoolPairFailed')}
+          </p>
+          <p className="mt-0.5 break-words">{failure}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function AddPrinterModal({
   onClose,
   onAdd,
@@ -9272,6 +9356,9 @@ export function AddPrinterModal({
     auth_token: '',
   });
   const klipperScan = form.provider === 'klipper';
+  // xTool: the answer of the Pair step, for the address it was given. Editing
+  // the address afterwards drops it — the token belongs to the laser paired.
+  const [xtoolPaired, setXtoolPaired] = useState<XtoolPairResult | null>(null);
 
   // Discovery state
   const [discovering, setDiscovering] = useState(false);
@@ -9331,6 +9418,20 @@ export function AddPrinterModal({
 
   const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (form.provider === 'xtool') {
+      // Paired a moment ago in the Pair step; the backend probes nothing and
+      // derives serial/IP from the address. The token may be empty.
+      if (!xtoolPaired) return;
+      onAdd({
+        ...form,
+        api_url: (form.api_url || '').trim(),
+        auth_token: xtoolPaired.token || undefined,
+        serial_number: '',
+        ip_address: '',
+        access_code: '',
+      });
+      return;
+    }
     if (form.provider === 'klipper' || form.provider === 'prusalink') {
       // Voron patch series: the MQTT/FTPS diagnostic does not apply; the
       // backend probes Moonraker (or PrusaLink) itself and derives serial/IP
@@ -9639,8 +9740,8 @@ export function AddPrinterModal({
           <form onSubmit={handleAddSubmit} className="space-y-4">
             <div>
               <label className="block text-sm text-bambu-gray mb-1">{t('printers.modal.providerLabel')}</label>
-              <div className="grid grid-cols-3 gap-2">
-                {(['bambu', 'klipper', 'prusalink'] as const).map((p) => (
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {(['bambu', 'klipper', 'prusalink', 'xtool'] as const).map((p) => (
                   <button
                     key={p}
                     type="button"
@@ -9651,7 +9752,9 @@ export function AddPrinterModal({
                       ? t('printers.modal.providerBambu')
                       : p === 'klipper'
                         ? t('printers.modal.providerKlipper')
-                        : 'PrusaLink'}
+                        : p === 'prusalink'
+                          ? 'PrusaLink'
+                          : 'xTool'}
                   </button>
                 ))}
               </div>
@@ -9667,7 +9770,38 @@ export function AddPrinterModal({
                 placeholder={t('printers.modal.myPrinter')}
               />
             </div>
-            {form.provider === 'prusalink' ? (
+            {form.provider === 'xtool' ? (
+              <>
+                {/* An xTool laser: its address, then the Pair step, which
+                    waits for the button on the laser and yields the token. */}
+                <div>
+                  <label className="block text-sm text-bambu-gray mb-1">{t('printers.modal.xtoolAddress')}</label>
+                  <input
+                    type="text"
+                    required
+                    className="w-full px-3 py-2 bg-bambu-dark border border-bambu-dark-tertiary rounded-lg text-white focus:border-bambu-green focus:outline-none"
+                    value={form.api_url || ''}
+                    onChange={(e) => {
+                      setForm({ ...form, api_url: e.target.value });
+                      setXtoolPaired(null);
+                    }}
+                    placeholder="192.168.1.42"
+                  />
+                  <p className="text-xs text-bambu-gray mt-1">{t('printers.modal.xtoolAddressHelp')}</p>
+                </div>
+                <XtoolPairStep address={form.api_url || ''} paired={xtoolPaired !== null} onPaired={setXtoolPaired} />
+                <div>
+                  <label className="block text-sm text-bambu-gray mb-1">{t('printers.model')}</label>
+                  <input
+                    type="text"
+                    className="w-full px-3 py-2 bg-bambu-dark border border-bambu-dark-tertiary rounded-lg text-white focus:border-bambu-green focus:outline-none"
+                    value={form.model || ''}
+                    onChange={(e) => setForm({ ...form, model: e.target.value })}
+                    placeholder={t('printers.modal.xtoolModelPlaceholder')}
+                  />
+                </div>
+              </>
+            ) : form.provider === 'prusalink' ? (
               <>
                 {/* A Prusa over PrusaLink: the address and the API key from the
                     printer's own network settings. Unlike Moonraker's, the key
@@ -9873,7 +10007,12 @@ export function AddPrinterModal({
                 <Button type="button" variant="secondary" onClick={onClose} className="flex-1">
                   {t('common.cancel')}
                 </Button>
-                <Button type="submit" disabled={checkingSave} className="flex-1">
+                <Button
+                  type="submit"
+                  disabled={checkingSave || (form.provider === 'xtool' && !xtoolPaired)}
+                  title={form.provider === 'xtool' && !xtoolPaired ? t('printers.modal.xtoolPairFirst') : undefined}
+                  className="flex-1"
+                >
                   {checkingSave ? t('printers.addPreflight.checking') : t('printers.addPrinter')}
                 </Button>
               </div>
@@ -10217,6 +10356,9 @@ function EditPrinterModal({
     chamber_object: printer.chamber_object || '',
     transport: printer.transport || 'auto',
   });
+  // xTool: paired again in this dialog (only needed after the laser forgot
+  // its token); the new token is saved with the rest of the form.
+  const [xtoolRepaired, setXtoolRepaired] = useState(false);
 
   // What this printer could call its chamber. Only asked of a connected Klipper
   // printer, and a failure is not an error worth showing: the field falls back
@@ -10346,12 +10488,20 @@ function EditPrinterModal({
         data.auth_token = form.auth_token;
       }
     }
+    if (printer.provider === 'xtool') {
+      // The address is always sent, which also reconnects the laser.
+      data.api_url = form.api_url.trim();
+      delete data.ip_address;  // derived server-side from the address
+      if (form.auth_token) {
+        data.auth_token = form.auth_token;
+      }
+    }
     updateMutation.mutate(data);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (printer.provider === 'klipper' || printer.provider === 'prusalink') {
+    if (printer.provider === 'klipper' || printer.provider === 'prusalink' || printer.provider === 'xtool') {
       doSave();
       return;
     }
@@ -10394,7 +10544,44 @@ function EditPrinterModal({
                 placeholder={t('printers.modal.myPrinter')}
               />
             </div>
-            {printer.provider === 'prusalink' ? (
+            {printer.provider === 'xtool' ? (
+              <>
+                <div>
+                  <label className="block text-sm text-bambu-gray mb-1">{t('printers.modal.xtoolAddress')}</label>
+                  <input
+                    type="text"
+                    required
+                    className="w-full px-3 py-2 bg-bambu-dark border border-bambu-dark-tertiary rounded-lg text-white focus:border-bambu-green focus:outline-none"
+                    value={form.api_url}
+                    onChange={(e) => setForm({ ...form, api_url: e.target.value })}
+                    placeholder="192.168.1.42"
+                  />
+                  <p className="text-xs text-bambu-gray mt-1">{t('printers.modal.xtoolAddressHelp')}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-bambu-gray mb-1">{t('printers.modal.xtoolRepairHelp')}</p>
+                  <XtoolPairStep
+                    address={form.api_url}
+                    paired={xtoolRepaired}
+                    buttonLabel={t('printers.modal.xtoolRepair')}
+                    onPaired={(result) => {
+                      setForm((f) => ({ ...f, auth_token: result.token || '' }));
+                      setXtoolRepaired(true);
+                    }}
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm text-bambu-gray mb-1">{t('printers.model')}</label>
+                  <input
+                    type="text"
+                    className="w-full px-3 py-2 bg-bambu-dark border border-bambu-dark-tertiary rounded-lg text-white focus:border-bambu-green focus:outline-none"
+                    value={form.model}
+                    onChange={(e) => setForm({ ...form, model: e.target.value })}
+                    placeholder={t('printers.modal.xtoolModelPlaceholder')}
+                  />
+                </div>
+              </>
+            ) : printer.provider === 'prusalink' ? (
               <>
                 <div>
                   <label className="block text-sm text-bambu-gray mb-1">{t('printers.modal.prusalinkUrl')}</label>
