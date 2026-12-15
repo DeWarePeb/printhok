@@ -1,0 +1,327 @@
+"""XtoolClient: mode mapping, the job lifecycle, pairing etiquette, commands, and the fake M2 end to end."""
+
+import asyncio
+import time
+
+import pytest
+
+from backend.app.services import xtool_wsv2
+from backend.app.services.xtool_client import XtoolClient, host_from_address, job_name, map_mode, pair_xtool
+from backend.tests.unit.services.fake_xtool import TOKEN, FakeXtool, process_notice, state_report
+
+TASK = "c0ffee00-1234"
+
+# -------------------------------------------------------------------- pure
+
+
+@pytest.mark.parametrize(
+    ("mode", "expected"),
+    [
+        ("Idle", "IDLE"),
+        ("Sleep", "IDLE"),
+        ("Initial", "IDLE"),
+        ("SecureConfirm", "IDLE"),
+        ("WorkReady", "IDLE"),
+        ("P_FRAMING", "IDLE"),
+        ("WorkPlay", "RUNNING"),
+        ("P_PROCESSING", "RUNNING"),
+        ("WorkPause", "PAUSE"),
+        ("WorkDone", "FINISH"),
+        ("finish", "FINISH"),
+        ("Error", "FAILED"),
+        ("P_EMERGENCY_STOP", "FAILED"),
+        ("WorkCancel", None),
+        ("SomethingNew", None),
+        (None, None),
+    ],
+)
+def test_map_mode(mode, expected):
+    assert map_mode(mode) == expected
+
+
+@pytest.mark.parametrize(
+    ("address", "host"),
+    [
+        ("192.168.2.42", "192.168.2.42"),
+        ("http://192.168.2.42", "192.168.2.42"),
+        ("wss://m2.lan:28900/websocket", "m2.lan"),
+        ("  192.168.2.42/  ", "192.168.2.42"),
+        ("", ""),
+    ],
+)
+def test_host_from_address(address, host):
+    assert host_from_address(address) == host
+
+
+def test_job_name():
+    assert job_name("c0ffee00-1234-5678") == "xTool job c0ffee00"
+    assert job_name(None) == "xTool job"
+
+
+def test_address_is_required():
+    with pytest.raises(ValueError):
+        XtoolClient("")
+
+
+# ------------------------------------------------------------- lifecycle
+
+
+class Recorder:
+    def __init__(self):
+        self.starts, self.completes, self.observed, self.progress, self.states = [], [], [], [], []
+
+    def client(self):
+        return XtoolClient(
+            "192.0.2.42",
+            TOKEN,
+            serial_number="XTOOL-TEST",
+            on_print_start=self.starts.append,
+            on_print_complete=self.completes.append,
+            on_print_running_observed=self.observed.append,
+            on_print_progress=self.progress.append,
+            on_state_change=lambda s: self.states.append(s.state),
+        )
+
+
+async def _settle():
+    # Completion is reported from a task (it may ask the device for the time).
+    for _ in range(3):
+        await asyncio.sleep(0)
+
+
+async def test_a_job_from_start_to_finish():
+    rec = Recorder()
+    client = rec.client()
+    client._on_push(state_report("Idle"))
+    client._on_push(process_notice("ready", TASK))
+    client._on_push(process_notice("start", TASK))
+    client._on_push(state_report("WorkPlay", TASK))
+    assert client.state.state == "RUNNING"
+    assert [s["subtask_name"] for s in rec.starts] == ["xTool job c0ffee00"]
+    client._on_push(process_notice("pause", TASK))
+    client._on_push(state_report("WorkPause", TASK))
+    assert client.state.state == "PAUSE"
+    client._on_push(process_notice("resume", TASK))
+    client._on_push(process_notice("finish", TASK))
+    client._on_push(state_report("WorkDone", TASK))
+    client._on_push(state_report("Idle"))
+    await _settle()
+    assert len(rec.starts) == 1
+    assert [c["status"] for c in rec.completes] == ["completed"]
+    assert rec.completes[0]["actual_time_seconds"] >= 1
+    assert rec.progress[0] == 0 and rec.progress[-1] == 100
+    assert client.state.state == "IDLE"
+    assert client.state.subtask_name is None
+
+
+async def test_a_cancelled_job_is_aborted_not_failed():
+    rec = Recorder()
+    client = rec.client()
+    client._on_push(state_report("Idle"))
+    client._on_push(process_notice("start", TASK))
+    client._on_push(state_report("WorkCancel", TASK))
+    assert client.state.state == "RUNNING"  # still ending
+    client._on_push(process_notice("cancel", TASK))
+    client._on_push(state_report("Idle"))
+    await _settle()
+    assert [c["status"] for c in rec.completes] == ["aborted"]
+
+
+async def test_a_job_that_ends_in_an_error_failed():
+    rec = Recorder()
+    client = rec.client()
+    client._on_push(state_report("Idle"))
+    client._on_push(state_report("WorkPlay", TASK))
+    client._on_push(state_report("Error", TASK))
+    await _settle()
+    assert [c["status"] for c in rec.completes] == ["failed"]
+
+
+async def test_a_job_seen_only_by_its_modes_finishes():
+    rec = Recorder()
+    client = rec.client()
+    client._on_push(state_report("Idle"))
+    client._on_push(state_report("WorkPlay", TASK))
+    client._on_push(state_report("WorkDone", TASK))
+    await _settle()
+    assert len(rec.starts) == 1
+    assert [c["status"] for c in rec.completes] == ["completed"]
+
+
+async def test_a_job_already_running_at_connect_is_observed_not_started():
+    rec = Recorder()
+    client = rec.client()
+    client._on_push(state_report("WorkPlay", TASK))
+    assert rec.starts == [] and len(rec.observed) == 1
+    client._on_push(state_report("WorkDone", TASK))
+    await _settle()
+    assert [c["status"] for c in rec.completes] == ["completed"]
+
+
+async def test_framing_is_not_a_job():
+    rec = Recorder()
+    client = rec.client()
+    client._on_push(state_report("Idle"))
+    client._on_push(state_report("P_FRAMING"))
+    client._on_push(state_report("WorkReady"))
+    client._on_push(state_report("Idle"))
+    await _settle()
+    assert rec.starts == [] and rec.completes == []
+
+
+async def test_the_laser_has_no_temperatures_or_spool():
+    client = Recorder().client()
+    client._on_push(state_report("Idle"))
+    assert client.state.temperatures == {}
+    assert client.state.tray_now == 255
+    raw = client.state.raw_data
+    assert raw["provider"] == "xtool"
+    assert raw["ams"] == [] and raw["vt_tray"] == []
+
+
+def test_someone_else_pairing_quiets_the_polls():
+    client = Recorder().client()
+    client._on_push(state_report("SecureConfirm"))
+    assert client.quiet
+    assert client.state.state == "IDLE"
+    client._on_push(state_report("Idle"))
+    assert not client.quiet
+
+
+def test_lid_and_alarm_pushes_land_in_raw_data():
+    client = Recorder().client()
+    client._on_push(state_report("Idle"))
+    client._on_push({"type": "request", "method": "REPORT", "data": {"/v1/project/peripheral/lid": {"state": True}}})
+    client._on_push({"type": "request", "method": "REPORT", "data": {"/v1/platform/device/alarm": [{"code": 1}]}})
+    assert client.state.raw_data["lid_open"] is True
+    assert client.state.raw_data["alarm"] == [{"code": 1}]
+
+
+def test_commands_need_a_connection_and_a_job():
+    client = Recorder().client()
+    assert client.pause_print() is False
+    assert client.stop_print() is False
+    assert client.start_print("x.xf") is False
+    assert client.upload_file(None, "x") is False
+    # Anything else a route may ask of a printer fails soft.
+    assert client.set_bed_temperature(60) is False
+
+
+# -------------------------------------------------------------- end to end
+
+
+@pytest.fixture
+async def device(monkeypatch):
+    monkeypatch.setattr(xtool_wsv2, "SCHEME", "ws")
+    fake = FakeXtool()
+    await fake.start()
+    yield fake
+    await fake.stop()
+
+
+async def _until(predicate, timeout=5.0):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if predicate():
+            return True
+        await asyncio.sleep(0.05)
+    return False
+
+
+async def test_against_the_fake_laser(device):
+    rec = Recorder()
+    client = XtoolClient(
+        "127.0.0.1",
+        TOKEN,
+        port=device.port,
+        serial_number="XTOOL-TEST",
+        on_print_start=rec.starts.append,
+        on_print_complete=rec.completes.append,
+        poll_interval=0.1,
+    )
+    client.connect()
+    try:
+        assert await _until(lambda: client.state.connected and client.state.state == "IDLE")
+        assert client.state.firmware_version == "40.141.015"
+        assert client.device_serial == "MLMK-TEST"
+
+        device.mode, device.task_id = "WorkPlay", TASK
+        await device.push(process_notice("start", TASK))
+        assert await _until(lambda: client.state.state == "RUNNING")
+        assert len(rec.starts) == 1
+
+        assert await asyncio.to_thread(client.pause_print)
+        assert device.controls == ["PAUSE"]
+        device.mode = "WorkPause"
+        assert await _until(lambda: client.state.state == "PAUSE")
+
+        # RESUME refused: the client falls back to START, as older firmware wants.
+        device.refuse_actions = {"RESUME"}
+        assert await asyncio.to_thread(client.resume_print)
+        assert device.controls == ["PAUSE", "START"]
+        device.mode = "WorkPlay"
+        assert await _until(lambda: client.state.state == "RUNNING")
+
+        device.single_time, device.mode = "321", "WorkDone"
+        await device.push(process_notice("finish", TASK))
+        assert await _until(lambda: rec.completes)
+        assert rec.completes[0]["status"] == "completed"
+        # The device's own time for the job, not the wall clock.
+        assert rec.completes[0]["actual_time_seconds"] == 321
+    finally:
+        await asyncio.to_thread(client.disconnect, 2)
+
+
+async def test_a_reconnect_follows_a_dropped_connection(device, monkeypatch):
+    monkeypatch.setattr("backend.app.services.xtool_client._RECONNECT_DELAYS", (0.1,))
+    client = XtoolClient("127.0.0.1", TOKEN, port=device.port, poll_interval=0.1)
+    client.connect()
+    try:
+        assert await _until(lambda: client.state.connected)
+        await device.drop()
+        assert await _until(lambda: not client.state.connected, 3)
+        assert await _until(lambda: client.state.connected, 5)
+        assert device.urls().count("/v1/user/parity") == 2
+    finally:
+        await asyncio.to_thread(client.disconnect, 2)
+
+
+async def test_a_forgotten_token_stops_and_asks_for_pairing(device):
+    device.accept_token = "something-else"
+    client = XtoolClient("127.0.0.1", TOKEN, port=device.port, poll_interval=0.1)
+    client.connect()
+    try:
+        assert await _until(lambda: client.pairing_required)
+        assert "pairing required" in (client.last_connect_error or "")
+        await asyncio.sleep(0.5)
+        # No retries: each would put the laser in its pairing screen.
+        assert device.urls().count("/v1/user/parity") == 1
+    finally:
+        await asyncio.to_thread(client.disconnect, 2)
+
+
+async def test_a_new_token_from_the_device_is_handed_on(device):
+    tokens = []
+    device.accept_token = "old-token"  # accepts it, then hands out TOKEN
+    client = XtoolClient("127.0.0.1", "old-token", port=device.port, on_pairing_token=tokens.append)
+    client.connect()
+    try:
+        assert await _until(lambda: tokens)
+        assert tokens == [TOKEN] and client.auth_token == TOKEN
+    finally:
+        await asyncio.to_thread(client.disconnect, 2)
+
+
+async def test_pair_xtool(device):
+    result = await pair_xtool("127.0.0.1", timeout=10, port=device.port)
+    assert result["success"] is True
+    assert result["token"] == TOKEN
+    assert result["serial"] == "MLMK-TEST"
+    assert result["firmware_version"] == "40.141.015"
+
+
+async def test_pair_xtool_blocked_explains_home_assistant(device):
+    device.auth_status_code = 503
+    result = await pair_xtool("127.0.0.1", timeout=10, port=device.port)
+    assert result["success"] is False
+    assert "Home Assistant" in result["message"]
