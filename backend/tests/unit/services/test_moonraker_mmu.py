@@ -116,6 +116,36 @@ def test_mmu_commands():
     assert client.ams_set_filament_setting(255, 0, "", "PLA", "", "", 0, 0) is True
 
 
+def test_gate_takes_upstreams_slot_arguments():
+    """The inventory routes call it the way they call a Bambu client (1.4.0): with keywords and
+    the multi-colour and weight arguments too. A gate takes them and leaves them out."""
+    from backend.app.services.slot_filament_weight import FilamentWeight
+
+    client = _Fake([_mmu_status()])
+    client.request_status_update()
+    sent: list[str] = []
+    client.send_gcode = lambda g: (sent.append(g), True)[1]  # type: ignore[method-assign]
+
+    assert (
+        client.ams_set_filament_setting(
+            ams_id=0,
+            tray_id=1,
+            tray_info_idx="GFB00",
+            tray_type="ABS",
+            tray_sub_brands="Bambu ABS",
+            tray_color="#FD8700",
+            nozzle_temp_min=240,
+            nozzle_temp_max=270,
+            setting_id="GFSB00_07",
+            tray_colors=["FD8700FF", "000000FF"],
+            tray_ctype=1,
+            then_weight=FilamentWeight(total=1000, remain=800, rfid=False),
+        )
+        is True
+    )
+    assert sent == ['MMU_GATE_MAP GATE=1 MATERIAL="ABS" COLOR="fd8700" NAME="Bambu ABS" TEMP=270 AVAILABLE=1']
+
+
 def test_start_print_pushes_tool_to_gate_map():
     client = _Fake([_mmu_status()])
     client.request_status_update()
