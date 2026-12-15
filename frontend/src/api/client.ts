@@ -549,7 +549,21 @@ export interface WLEDConnectionInfo {
 }
 
 // 'prusalink' is a Prusa watched over PrusaLink: status and pause/stop, no dispatch.
-export type PrinterProvider = 'bambu' | 'klipper' | 'prusalink';
+// 'xtool' is an xTool laser watched over its V2 protocol: status, jobs into the
+// archive, pause/resume/stop; no dispatch, no camera, no temperatures (G1).
+export type PrinterProvider = 'bambu' | 'klipper' | 'prusalink' | 'xtool';
+
+// POST /printers/xtool/pair: waits up to a minute for the button on the laser.
+// On success `token` is what to save as the printer's auth_token; it may be
+// empty, as some devices issue none.
+export interface XtoolPairResult {
+  success: boolean;
+  message: string;
+  token?: string;
+  serial?: string | null;
+  name?: string | null;
+  firmware_version?: string | null;
+}
 
 export interface Printer {
   id: number;
@@ -6383,6 +6397,11 @@ export const api = {
   connectPrinter: (id: number) =>
     request<{ connected: boolean }>(`/printers/${id}/connect`, {
       method: 'POST',
+    }),
+  pairXtool: (address: string) =>
+    request<XtoolPairResult>('/printers/xtool/pair', {
+      method: 'POST',
+      body: JSON.stringify({ address }),
     }),
   getUsbCameras: () => request<{ cameras: UsbCamera[] }>('/printers/usb-cameras'),
   testExternalCamera: (printerId: number, url: string, cameraType: string) =>
