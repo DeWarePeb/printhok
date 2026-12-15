@@ -387,12 +387,14 @@ class MQTTBridge:
             logger.exception("[%s] MQTT bridge: get_client failed", self.vp_name)
             return
 
-        # Printhok: a Klipper or PrusaLink printer has no Bambu MQTT stream to
-        # bridge; its __getattr__ stub would accept the handler and never call it.
+        # Printhok: a Klipper, PrusaLink or xTool printer has no Bambu MQTT
+        # stream to bridge; its __getattr__ stub would accept the handler and
+        # never call it.
         from backend.app.services.moonraker_client import MoonrakerClient
         from backend.app.services.prusalink_client import PrusaLinkClient
+        from backend.app.services.xtool_client import XtoolClient
 
-        if isinstance(current, (MoonrakerClient, PrusaLinkClient)):
+        if isinstance(current, (MoonrakerClient, PrusaLinkClient, XtoolClient)):
             current = None
 
         if current is self._target_client:
