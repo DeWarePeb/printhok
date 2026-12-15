@@ -132,4 +132,8 @@ def process_notice(action: str, task_id: str = "c0ffee00-1234") -> dict[str, Any
 
 
 def state_report(mode: str, task_id: str = "") -> dict[str, Any]:
-    return {"type": "request", "method": "REPORT", "data": {"/v1/platform/device/state": {"mode": mode, "taskId": task_id}}}
+    return {
+        "type": "request",
+        "method": "REPORT",
+        "data": {"/v1/platform/device/state": {"mode": mode, "taskId": task_id}},
+    }

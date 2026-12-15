@@ -300,7 +300,7 @@ class XtoolClient:
             await self._poll(conn)
             try:
                 await asyncio.wait_for(conn.wait_closed(), self.poll_interval)
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 pass
         if conn.closed.is_set():
             raise ConnectionError(conn.close_reason or "connection closed")
@@ -308,7 +308,7 @@ class XtoolClient:
     async def _read_identity(self, conn: XtoolConnection) -> None:
         try:
             info = _as_dict(await conn.request(PATH_MACHINE_INFO, "GET"))
-        except (XtoolRequestError, asyncio.TimeoutError) as exc:
+        except (TimeoutError, XtoolRequestError) as exc:
             logger.debug("[%s] machine-info failed: %s", self.serial_number, exc)
             return
         self._apply_machine_info(info)
@@ -339,14 +339,14 @@ class XtoolClient:
             return
         try:
             snapshot = _as_dict(await conn.request(PATH_STATE_SYNC, "POST"))
-        except (XtoolRequestError, asyncio.TimeoutError) as exc:
+        except (TimeoutError, XtoolRequestError) as exc:
             logger.debug("[%s] state/sync failed: %s", self.serial_number, exc)
             return
         cur = _as_dict(snapshot.get("curMode")) or snapshot
         try:
             lid = _as_dict(await conn.request(PATH_LID, "GET"))
             self._apply_lid(lid)
-        except (XtoolRequestError, asyncio.TimeoutError):
+        except (TimeoutError, XtoolRequestError):
             pass
         if self._polls % STATISTICS_EVERY == 0:
             await self._read_statistics(conn)
@@ -356,7 +356,7 @@ class XtoolClient:
     async def _read_statistics(self, conn: XtoolConnection) -> dict[str, Any]:
         try:
             stats = _as_dict(await conn.request(PATH_STATISTICS, "GET"))
-        except (XtoolRequestError, asyncio.TimeoutError):
+        except (TimeoutError, XtoolRequestError):
             return {}
         if stats:
             self._statistics = stats
@@ -739,7 +739,7 @@ async def pair_xtool(address: str, timeout: float = 60.0, port: int = PORT) -> d
         await conn.open(pair_timeout=timeout)
         try:
             info = _as_dict(await conn.request(PATH_MACHINE_INFO, "GET"))
-        except (XtoolRequestError, asyncio.TimeoutError):
+        except (TimeoutError, XtoolRequestError):
             info = {}
     except XtoolPairingFailed as exc:
         if exc.reason == "blocked":
