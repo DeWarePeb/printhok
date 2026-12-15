@@ -24,6 +24,7 @@ from backend.app.services.moonraker_client import MoonrakerClient
 from backend.app.services.panda_breath import panda_breath_service
 from backend.app.services.pause_eta import next_pause
 from backend.app.services.prusalink_client import PrusaLinkClient
+from backend.app.services.xtool_client import XtoolClient
 from backend.app.utils.ams_humidity import ams_humidity_percent
 from backend.app.utils.kprofile_lookup import build_slot_k_resolver
 from backend.app.utils.printer_models import model_rack_ams
@@ -430,20 +431,20 @@ class PrinterInfo:
         self.serial_number = serial_number
 
 
-# Printhok: the clients of the fork's own providers. Both answer anything
+# Printhok: the clients of the fork's own providers. All answer anything
 # Bambu-only through a __getattr__ stub that returns False, which is fine for
 # a fire-and-forget command but not for a coroutine or a tuple the caller
 # unpacks. Bambu-only routes test for these and refuse, which also narrows the
 # client to BambuMQTTClient for the type checker. A negative test because the
 # tests mock get_client() with plain MagicMocks.
-FORK_PROVIDER_CLIENTS = (MoonrakerClient, PrusaLinkClient)
+FORK_PROVIDER_CLIENTS = (MoonrakerClient, PrusaLinkClient, XtoolClient)
 
 
 class PrinterManager:
     """Manager for multiple printer connections."""
 
     def __init__(self):
-        self._clients: dict[int, BambuMQTTClient | MoonrakerClient | PrusaLinkClient] = {}
+        self._clients: dict[int, BambuMQTTClient | MoonrakerClient | PrusaLinkClient | XtoolClient] = {}
         self._models: dict[int, str | None] = {}  # Cache printer models for feature detection
         self._printer_info: dict[int, PrinterInfo] = {}  # Cache printer name/serial for callbacks
         # Last AMS / external-spool reading of a printer whose client has been
@@ -729,6 +730,27 @@ class PrinterManager:
         except Exception as e:
             logger.warning("Failed to persist awaiting_plate_clear for printer %d: %s", printer_id, e)
 
+    async def _persist_pairing_token(self, printer_id: int, token: str):
+        """Keep the pairing token an xTool laser handed its client (G1).
+
+        Called on the main loop (the client runs on a thread of its own and
+        reaches here through ``_schedule_async``). Without it the next
+        connection would present the old token, and a laser that has moved
+        on from it would ask for its button again.
+        """
+        from backend.app.core.database import run_with_retry
+
+        async def _do(db):
+            printer = await db.get(Printer, printer_id)
+            if printer is not None and printer.auth_token != token:
+                printer.auth_token = token
+                await db.commit()
+
+        try:
+            await run_with_retry(_do, label=f"persist xtool pairing token printer={printer_id}")
+        except Exception as e:
+            logger.warning("Failed to persist the xTool pairing token for printer %d: %s", printer_id, e)
+
     async def load_awaiting_plate_clear_from_db(self):
         """Rehydrate the awaiting-plate-clear set from the printers table on startup.
 
@@ -979,7 +1001,7 @@ class PrinterManager:
 
         if getattr(printer, "provider", "bambu") == "klipper":
             # Voron patch series: same callback surface, filled from Moonraker.
-            client: BambuMQTTClient | MoonrakerClient | PrusaLinkClient = MoonrakerClient(
+            client: BambuMQTTClient | MoonrakerClient | PrusaLinkClient | XtoolClient = MoonrakerClient(
                 printer.api_url or f"http://{printer.ip_address}",
                 printer.auth_token,
                 serial_number=printer.serial_number,
@@ -1012,6 +1034,25 @@ class PrinterManager:
                 on_print_progress=on_print_progress,
                 on_bed_temp_update=on_bed_temp_update,
                 on_print_running_observed=on_print_running_observed,
+            )
+        elif getattr(printer, "provider", "bambu") == "xtool":
+            # An xTool laser over its V2 WebSocket: the same callback surface,
+            # watching only — see services/xtool_client.py. The laser may hand
+            # out a new pairing token on connect; it is kept in auth_token.
+            def on_pairing_token(token: str):
+                self._schedule_async(self._persist_pairing_token(printer_id, token))
+
+            client = XtoolClient(
+                printer.api_url or printer.ip_address,
+                printer.auth_token,
+                serial_number=printer.serial_number,
+                model=printer.model,
+                on_state_change=on_state_change,
+                on_print_start=on_print_start,
+                on_print_complete=on_print_complete,
+                on_print_progress=on_print_progress,
+                on_print_running_observed=on_print_running_observed,
+                on_pairing_token=on_pairing_token,
             )
         else:
             client = BambuMQTTClient(
@@ -1119,18 +1160,18 @@ class PrinterManager:
             return client.check_staleness()
         return False
 
-    def get_client(self, printer_id: int) -> BambuMQTTClient | MoonrakerClient | PrusaLinkClient | None:
+    def get_client(self, printer_id: int) -> BambuMQTTClient | MoonrakerClient | PrusaLinkClient | XtoolClient | None:
         """Get the MQTT client for a printer."""
         return self._clients.get(printer_id)
 
-    def get_fork_client(self, printer_id: int) -> MoonrakerClient | PrusaLinkClient | None:
-        """get_client() for a printer whose provider column already says Klipper or PrusaLink.
+    def get_fork_client(self, printer_id: int) -> MoonrakerClient | PrusaLinkClient | XtoolClient | None:
+        """get_client() for a printer whose provider column already says Klipper, PrusaLink or xTool.
 
         Printhok: the routes branch on ``printer.provider`` before they reach
         for the client, so the type is known there but not to the type
         checker. Goes through get_client() so tests that patch it still apply.
         """
-        return cast("MoonrakerClient | PrusaLinkClient | None", self.get_client(printer_id))
+        return cast("MoonrakerClient | PrusaLinkClient | XtoolClient | None", self.get_client(printer_id))
 
     @contextmanager
     def uploading(self, printer_id: int | None) -> Iterator[None]:
