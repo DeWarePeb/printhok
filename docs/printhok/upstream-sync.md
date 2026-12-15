@@ -254,6 +254,24 @@ What needed a hand, beyond locale files and import lines:
   `Bambuddy/<Printhok's version>` as its User-Agent; it sends the fork's now
 - `core/config.py`: `APP_VERSION` stays Printhok's own; `GITHUB_REPO` the fork
 
+Found after the rebase, by the gates rather than by a conflict:
+
+- **basedpyright, 9 errors (`66529571`).** Upstream gave `BambuMQTTClient.ams_set_filament_setting`
+  three new keyword arguments (`tray_colors`, `tray_ctype`, `then_weight`) and the inventory and
+  Spoolman routes pass them. `MoonrakerClient` and `PrusaLinkClient` stand in for that client and
+  still had the old signature, so assigning a spool to a Klipper gate or the Prusa slot would have
+  raised `TypeError`. pytest stayed green; only the type check saw it. After every sync, diff the
+  Bambu client's public method signatures against the fork clients'
+- **i18n check 6 (`a61af601`).** Upstream's new hardcoded-text check flagged "PrusaLink"; it is a
+  brand name and is on the allow-list now
+- **vitest (`403f9d0d`).** The B6 spool-form test mocks the api module and lacked upstream's new
+  `getPresetNozzleRange`; the effect threw and unmounted the form
+
+Checks on LXC 109: backend pytest 25,252 passed, 1 timing flake (the ZIP mod-time byte in
+`test_filament_setting_overrides_3878`, passes alone 3/3); vitest 7,727 of 7,728, the one failure fixed in `403f9d0d` (its file then 54/54); `tsc -b`,
+eslint, knip, i18n parity, vite build, Safari 16 baseline, ruff, basedpyright (baseline lock) clean;
+bandit no medium/high, pip-audit and npm audit 0.
+
 
 ### 2026-12-09: `98ecaf50` → `d469ee6e` (v1.3.2 + 3)
 
