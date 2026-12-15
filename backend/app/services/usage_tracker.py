@@ -610,6 +610,14 @@ async def _resolve_spool_id_for_tray(
     return None
 
 
+def _is_laser(printer_manager, printer_id: int) -> bool:
+    """An xTool laser (G1): it burns no filament, so there is nothing to book."""
+    from backend.app.services.xtool_client import XtoolClient
+
+    client = printer_manager.get_client(printer_id) if hasattr(printer_manager, "get_client") else None
+    return isinstance(client, XtoolClient)
+
+
 async def on_print_start(
     printer_id: int,
     data: dict,
@@ -633,6 +641,8 @@ async def on_print_start(
     """
     # A new print: whatever the last completion left marked is over.
     _completing.discard(printer_id)
+    if _is_laser(printer_manager, printer_id):
+        return
     state = printer_manager.get_status(printer_id)
     if not state or not state.raw_data:
         logger.debug("[UsageTracker] No state for printer %d, skipping", printer_id)
@@ -831,6 +841,8 @@ async def on_print_complete(
         except Exception:
             logger.exception("[UsageTracker] Failed to restore print session for printer %d", printer_id)
         session = _active_sessions.pop(printer_id, None)
+    if _is_laser(printer_manager, printer_id):
+        return []
     status = data.get("status", "completed")
     results = []
     handled_trays: set[tuple[int, int]] = set()
