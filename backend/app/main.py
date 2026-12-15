@@ -6805,6 +6805,10 @@ async def on_print_start(printer_id: int, data: dict):
         elif printer is not None and getattr(printer, "provider", "bambu") == "prusalink":
             # Nor has a Prusa over PrusaLink; its file is fetched over HTTP below.
             storage = StorageVerdict(reachable=False, reason="prusalink printer: no FTPS file service")
+        elif printer is not None and getattr(printer, "provider", "bambu") == "xtool":
+            # Nor has an xTool laser, and it reports no file to fetch either:
+            # its jobs come from xTool Studio and get the fallback archive.
+            storage = StorageVerdict(reachable=False, reason="xtool printer: no FTPS file service")
 
         # Set when a lookup is abandoned because the printer's FTPS cool-off is
         # running rather than because the file is somewhere unreachable. The
@@ -7825,8 +7829,9 @@ async def _list_timelapse_videos(printer) -> tuple[list[dict], str | None]:
     # — is transport-agnostic and stays exactly as it is.
     if klipper_timelapse.is_klipper(printer):
         return await klipper_timelapse.list_videos(printer), "timelapse"
-    if getattr(printer, "provider", "bambu") == "prusalink":
-        # PrusaLink records no timelapse and serves no FTPS to look for one on.
+    if getattr(printer, "provider", "bambu") in ("prusalink", "xtool"):
+        # PrusaLink records no timelapse and serves no FTPS to look for one on;
+        # nor does an xTool laser.
         return [], "timelapse"
 
     # No card in the slot means no /timelapse to walk — four connections that
