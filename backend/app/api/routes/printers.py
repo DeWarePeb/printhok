@@ -66,10 +66,12 @@ from backend.app.schemas.printer import (
     WLEDPreset,
     WLEDPresetListRequest,
     WLEDPresetTestRequest,
+    XtoolPairRequest,
     hms_error_responses,
     http_identity_from_url,
     normalize_moonraker_url,
     normalize_prusalink_url,
+    normalize_xtool_url,
 )
 from backend.app.services import (
     camera_light as camera_light_service,
@@ -135,6 +137,7 @@ from backend.app.services.prusalink_client import probe_prusalink
 from backend.app.services.slicer_filament_resolver import _ORCA_PROFILE_ID, lookup_orca_filament_id
 from backend.app.services.slot_nozzle import resolve_slot_nozzle
 from backend.app.services.wled import WLEDResponseError, wled_manager
+from backend.app.services.xtool_client import pair_xtool
 from backend.app.utils.filament_finish import different_finish, finish_generic_id
 from backend.app.utils.filament_ids import (
     GENERIC_FILAMENT_IDS,
@@ -270,6 +273,12 @@ async def create_printer(
                     "message": f"{test_result.get('message')} The printer was not added.",
                 },
             )
+    elif printer_data.provider == "xtool":
+        # An xTool laser was paired in the dialog just before this (POST
+        # /printers/xtool/pair). There is nothing to probe: a connection
+        # without the token would only put the laser in its pairing screen.
+        if not printer_data.api_url:
+            raise HTTPException(400, "Enter the laser's IP address")
     else:
         test_result = await printer_manager.test_connection(
             ip_address=printer_data.ip_address,
@@ -580,7 +589,7 @@ async def update_printer(
         )
 
     if (
-        getattr(printer, "provider", "bambu") in ("klipper", "prusalink")
+        getattr(printer, "provider", "bambu") in ("klipper", "prusalink", "xtool")
         and "api_url" in update_data
         and printer.api_url
     ):
@@ -590,7 +599,13 @@ async def update_printer(
         # which is why the scheme prefixing that used to sit here is gone —
         # doing it after validation meant the guard could be walked around by
         # editing a printer instead of creating one.
-        # A Prusa over PrusaLink mirrors its host the same way.
+        # A Prusa over PrusaLink mirrors its host the same way, and so does an
+        # xTool laser, whose address is kept as bare http://<host>.
+        if printer.provider == "xtool":
+            try:
+                printer.api_url = normalize_xtool_url(printer.api_url)
+            except ValueError as e:
+                raise HTTPException(400, str(e)) from e
         printer.ip_address = http_identity_from_url(printer.provider, printer.api_url)[1]
 
     await db.commit()
@@ -1313,12 +1328,39 @@ async def test_printer_connection(
         except ValueError as e:
             raise HTTPException(400, str(e)) from e
         return await asyncio.to_thread(probe_prusalink, target, auth_token)
+    if provider == "xtool":
+        # Connecting to an xTool laser without its token puts it in its pairing
+        # screen, so there is no "test" for it: the dialog pairs instead.
+        raise HTTPException(400, "xTool printers are paired, not tested: use /printers/xtool/pair")
     result = await printer_manager.test_connection(
         ip_address=ip_address,
         serial_number=serial_number,
         access_code=access_code,
     )
     return result
+
+
+@router.post("/xtool/pair")
+async def pair_xtool_printer(
+    body: XtoolPairRequest,
+    _=RequirePermissionIfAuthEnabled(Permission.PRINTERS_CREATE),
+):
+    """Pair with an xTool laser for the add/edit dialog (G1).
+
+    Opens the laser's connection and waits up to 60 s for someone to press its
+    button. Returns ``success`` and a ``message``; on success also the
+    ``token`` to save with the printer and what the laser says about itself.
+
+    Guarded like the PrusaLink probe (A0): the answer goes back to the caller,
+    so an unguarded address would be an SSRF that reports what it reached.
+    """
+    try:
+        target = normalize_xtool_url(body.address)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+    if not target:
+        raise HTTPException(400, "Enter the laser's IP address")
+    return await pair_xtool(target, timeout=60.0)
 
 
 @router.post("/diagnostic", response_model=PrinterDiagnosticResult)
@@ -1902,8 +1944,9 @@ async def list_printer_files(
     """List files on the printer at the specified path."""
     printer = await _load_printer_or_404(printer_id)
 
-    if getattr(printer, "provider", "bambu") == "prusalink":
-        # No file manager for a Prusa yet, and never FTPS: an empty folder, not an error.
+    if getattr(printer, "provider", "bambu") in ("prusalink", "xtool"):
+        # No file manager for a Prusa or an xTool laser yet, and never FTPS: an
+        # empty folder, not an error.
         return {"path": path, "files": [], "warnings": []}
 
     if getattr(printer, "provider", "bambu") == "klipper":
@@ -1957,6 +2000,8 @@ async def download_printer_file(
 
     if getattr(printer, "provider", "bambu") == "prusalink":
         raise HTTPException(400, "The file manager is not available for PrusaLink printers yet")
+    if getattr(printer, "provider", "bambu") == "xtool":
+        raise HTTPException(400, "The file manager is not available for xTool printers")
 
     if getattr(printer, "provider", "bambu") == "klipper":
         # Voron patch series: stream the file straight out of Moonraker.
@@ -2506,6 +2551,8 @@ async def delete_printer_file(
 
     if getattr(printer, "provider", "bambu") == "prusalink":
         raise HTTPException(400, "The file manager is not available for PrusaLink printers yet")
+    if getattr(printer, "provider", "bambu") == "xtool":
+        raise HTTPException(400, "The file manager is not available for xTool printers")
 
     if getattr(printer, "provider", "bambu") == "klipper":
         # Voron patch series: Moonraker delete instead of FTPS.
@@ -2700,7 +2747,7 @@ async def get_printer_storage(
     """Get storage information from the printer."""
     printer = await _load_printer_or_404(printer_id)
 
-    if getattr(printer, "provider", "bambu") in ("klipper", "prusalink"):
+    if getattr(printer, "provider", "bambu") in ("klipper", "prusalink", "xtool"):
         client = printer_manager.get_fork_client(printer_id)
         if client is None:
             return {"used_bytes": None, "free_bytes": None}
@@ -5010,8 +5057,8 @@ async def get_printable_objects(
     # to reload, and the fallbacks below would reach for a 3MF over FTPS that a
     # Klipper printer neither has nor serves.
     # A Prusa over PrusaLink reports no objects at all, and has no FTPS to
-    # fetch a 3MF from either, so it takes the same exit.
-    is_klipper = getattr(printer, "provider", "bambu") in ("klipper", "prusalink")
+    # fetch a 3MF from either, so it takes the same exit. So does an xTool laser.
+    is_klipper = getattr(printer, "provider", "bambu") in ("klipper", "prusalink", "xtool")
 
     # Reload objects from 3MF if requested or no objects loaded
     if not is_klipper and (reload or not client.state.printable_objects):
