@@ -10,7 +10,8 @@ rewrites the SHAs but not the order or the subjects.
 **Legend:** ✅ done and in use · ⚠️ done with a known gap · ⬜ deliberately not done
 
 **Parts:** A — Klipper and Moonraker, built here · B — reimplemented from Printbuddy · C — Klipper
-parity, built here · D — deliberately not ported · E — from the other forks.
+parity, built here · D — deliberately not ported · E — from the other forks · F — PrusaLink, built
+here · G — xTool, built here.
 
 ---
 
@@ -855,6 +856,50 @@ instead of a Bambu connection attempt. An external camera still wins on every pr
 
 Files: `services/prusalink_camera.py` (new), `prusalink_client.py`, `routes/camera.py`; tests in
 `tests/unit/services/test_prusalink_camera.py` and `test_prusalink_client.py`.
+
+## Part G — xTool (fork-original)
+
+### G1 · An xTool laser is watched over its V2 protocol ⚠️ not yet run against the laser
+
+A fourth `provider`, `"xtool"`, for the shop's xTool M2 (laser + inkjet, `JS002`). Its jobs take
+machine time and power like any print, but only Home Assistant saw it. The design, the device
+protocol and the table of hooks are in [`xtool-provider.md`](xtool-provider.md); this entry is
+what was built.
+
+**What it does.** `services/xtool_wsv2.py` is the transport, ported from thecodingdad/ha-xtool
+(MIT, credited in `NOTICE-modifications.md`): the TLS WebSocket on port 28900, the CRC-framed
+envelope, the parity handshake with button pairing, the heartbeat. `services/xtool_client.py` runs
+it on its own thread and event loop with the `BambuMQTTClient` surface. The card shows idle,
+running, paused, finished and error (framing is not a job); a job start makes a fallback archive
+named `xTool job <task id>` (the laser reports no file name), the end completes it, a cancel counts
+as **aborted** and an error as failed, with the laser's own time for the job when its statistics
+give one. Pause, resume and cancel work. Lid and alarm are in the raw data.
+
+**Pairing.** The add dialog asks the address, then has a Pair step: `POST /printers/xtool/pair`
+waits up to a minute for the button on the laser and returns the token, which is stored in
+`auth_token` (optional: some devices issue none). While the laser waits for its button, any request
+from another client breaks the pairing (ha-xtool#101), so the step tells the user to disable Home
+Assistant's xTool entry for that minute. A token the laser hands out later is saved by
+`printer_manager` from the client's thread through the main loop. If the laser forgets the token,
+the client stops rather than retrying (each retry would put the laser in its pairing screen), the
+card says to pair again, and the edit dialog has "Pair again".
+
+**What it does not do, on purpose.** No sending jobs (the scheduler fails the item with the
+reason), no camera (the camera routes treat it as a printer without a built-in one), no inkjet
+levels, no temperatures on the card, no file manager, no timelapse, no filament booking. Firmware
+shows the installed version only.
+
+**Identity.** `XTOOL-<host>`; `api_url` is stored as bare `http://<host>` through the LAN-tier SSRF
+guard (A14), labelled "xTool address".
+
+**Not verified.** Covered by unit tests against a fake M2 on a local WebSocket and by API tests;
+not yet pointed at the laser (192.168.2.42, firmware 40.141.015). Pairing and the hardware test
+are for the LAN session.
+
+Files: `services/xtool_wsv2.py`, `xtool_client.py` (new); hooks in `printer_manager.py`,
+`schemas/printer.py`, `routes/printers.py`, `routes/firmware.py`, `main.py`, `print_scheduler.py`,
+`usage_tracker.py`, `virtual_printer/mqtt_bridge.py`; frontend `PrintersPage.tsx`, `api/client.ts`,
+`utils/tvMode.ts` and twelve keys in all sixteen locale files.
 
 ---
 

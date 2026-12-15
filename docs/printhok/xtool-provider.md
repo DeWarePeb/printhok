@@ -1,6 +1,6 @@
 # G1 · An xTool laser is watched over its V2 protocol — design
 
-Status: **design, not built yet** (2026-12-15). Becomes entry G1 in `features.md` once it runs.
+Status: **built, not yet run against the laser** (2026-12-15). Entry G1 in `features.md`.
 
 ## Why
 
