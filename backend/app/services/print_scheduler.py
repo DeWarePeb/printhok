@@ -11675,6 +11675,17 @@ class PrintScheduler:
             logger.warning("Queue item %s: printer %s is a PrusaLink printer; dispatch refused", item.id, printer.id)
             return
 
+        if getattr(printer, "provider", "bambu") == "xtool":
+            # An xTool laser is watched, not dispatched to: its jobs are .xf
+            # projects sent from xTool Studio, and falling through would try
+            # Bambu FTPS against a laser. Fail the item with the reason (G1).
+            item.status = "failed"
+            item.error_message = "Sending jobs to an xTool laser is not supported"
+            item.completed_at = datetime.now(timezone.utc)
+            await db.commit()
+            logger.warning("Queue item %s: printer %s is an xTool laser; dispatch refused", item.id, printer.id)
+            return
+
         # Check printer is connected
         if not printer_manager.is_connected(item.printer_id):
             if not await self._fail_dispatch(db, item, "Printer not connected"):
