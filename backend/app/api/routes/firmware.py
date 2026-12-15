@@ -101,6 +101,11 @@ async def _reject_klipper(printer_id: int, db: AsyncSession) -> None:
             status_code=400,
             detail="Prusa printers are updated from the printer itself, not through Bambu firmware upload",
         )
+    if printer is not None and getattr(printer, "provider", "bambu") == "xtool":
+        raise HTTPException(
+            status_code=400,
+            detail="xTool lasers are updated from xTool Studio, not through Bambu firmware upload",
+        )
 
 
 def _prusalink_update_info(printer) -> FirmwareUpdateInfo:
@@ -109,13 +114,14 @@ def _prusalink_update_info(printer) -> FirmwareUpdateInfo:
     PrusaLink says what is installed, not what is current, and Bambu Lab's
     firmware page knows nothing about a Core One — so this answers the installed
     version and "no update known" rather than asking the Bambu check about it.
+    An xTool laser (G1) is the same case: its row is answered here too.
     """
     client = printer_manager.get_client(printer.id)
     current = client.state.firmware_version if client and client.state else None
     return FirmwareUpdateInfo(
         printer_id=printer.id,
         printer_name=printer.name,
-        model=printer.model or "Prusa",
+        model=printer.model or ("xTool" if getattr(printer, "provider", "bambu") == "xtool" else "Prusa"),
         current_version=current,
         latest_version=None,
         update_available=False,
@@ -227,7 +233,7 @@ async def check_firmware_updates(
                 updates_available += 1
             updates.append(info)
             continue
-        if getattr(printer, "provider", "bambu") == "prusalink":
+        if getattr(printer, "provider", "bambu") in ("prusalink", "xtool"):
             updates.append(_prusalink_update_info(printer))
             continue
 
@@ -289,7 +295,7 @@ async def _printer_update_info(firmware_service, printer: Printer) -> FirmwareUp
     # Voron patch series (C6): Klipper printers are asked their own Moonraker.
     if getattr(printer, "provider", "bambu") == "klipper":
         return await _klipper_update_info(printer)
-    if getattr(printer, "provider", "bambu") == "prusalink":
+    if getattr(printer, "provider", "bambu") in ("prusalink", "xtool"):
         return _prusalink_update_info(printer)
 
     current_version = _current_version(printer.id)
