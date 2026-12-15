@@ -341,7 +341,7 @@ class XtoolConnection:
                 if exc.code in PAIRING_BLOCKED:
                     raise XtoolPairingFailed("blocked") from exc
                 continue
-            except asyncio.TimeoutError as exc:
+            except TimeoutError as exc:
                 raise XtoolPairingFailed("timeout") from exc
             if isinstance(result, dict) and result.get("authState") in ("DENIED", "WAITING_BUTTON_CONFIRM"):
                 continue
@@ -386,7 +386,7 @@ class XtoolConnection:
         try:
             await self._ws.send_bytes(encode_json(message))
             response = await asyncio.wait_for(future, timeout)
-        except (asyncio.TimeoutError, ConnectionError):
+        except (TimeoutError, ConnectionError):
             raise
         except Exception as exc:
             raise ConnectionError(f"send failed: {exc}") from exc
@@ -483,7 +483,7 @@ class XtoolConnection:
             try:
                 await self._ws.send_bytes(encode_json(message))
                 answer = await asyncio.wait_for(self._ping, HEARTBEAT_TIMEOUT)
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 await self.close(f"no heartbeat answer within {HEARTBEAT_TIMEOUT:.0f}s")
                 return
             except Exception as exc:  # noqa: BLE001
