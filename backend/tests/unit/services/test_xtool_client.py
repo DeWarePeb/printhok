@@ -248,6 +248,9 @@ async def test_against_the_fake_laser(device):
         device.mode, device.task_id = "WorkPlay", TASK
         await device.push(process_notice("start", TASK))
         assert await _until(lambda: client.state.state == "RUNNING")
+        # The client sets the state just before it calls on_print_start, on its
+        # own thread: wait for the callback, not only the state.
+        assert await _until(lambda: rec.starts)
         assert len(rec.starts) == 1
 
         assert await asyncio.to_thread(client.pause_print)
@@ -291,7 +294,8 @@ async def test_a_forgotten_token_stops_and_asks_for_pairing(device):
     client = XtoolClient("127.0.0.1", TOKEN, port=device.port, poll_interval=0.1)
     client.connect()
     try:
-        assert await _until(lambda: client.pairing_required)
+        # pairing_required is set a moment before the reason, on the client's thread.
+        assert await _until(lambda: client.pairing_required and client.last_connect_error)
         assert "pairing required" in (client.last_connect_error or "")
         await asyncio.sleep(0.5)
         # No retries: each would put the laser in its pairing screen.
