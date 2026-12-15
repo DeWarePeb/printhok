@@ -128,9 +128,11 @@ function buildTile(input: TileInput): TvTileData {
     // Bambu printers all carry a camera; a Klipper printer only has one when an
     // external camera is configured. A frame that can only ever say "no signal"
     // is left out rather than shown broken.
-    // The same goes for a Prusa over PrusaLink, which serves no camera at all.
+    // The same goes for a Prusa over PrusaLink, which serves no camera at all,
+    // and for an xTool laser, whose camera Printhok does not read (yet).
     hasCamera:
-      (input.provider !== 'klipper' && input.provider !== 'prusalink') || Boolean(input.externalCameraEnabled),
+      (input.provider !== 'klipper' && input.provider !== 'prusalink' && input.provider !== 'xtool') ||
+      Boolean(input.externalCameraEnabled),
     // Only while a job is on the bed. After FINISH the printer keeps reporting
     // the last file and 100%, and a tile that says "Finished" next to a full
     // progress bar for hours reads as still running.
