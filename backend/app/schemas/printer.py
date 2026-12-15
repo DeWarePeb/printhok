@@ -144,9 +144,10 @@ class PrinterBase(BaseModel):
     camera_rotation: int = 0  # 0, 90, 180, 270 degrees
     camera_light_auto: bool = False  # #1655, used when camera_light_mode is "selected"
     # Voron patch series: which backend drives this printer. "bambu" is the
-    # MQTT/FTPS client, "klipper" talks to Moonraker over HTTP at api_url, and
-    # "prusalink" talks to a Prusa's PrusaLink at api_url (watching only).
-    provider: Literal["bambu", "klipper", "prusalink"] = "bambu"
+    # MQTT/FTPS client, "klipper" talks to Moonraker over HTTP at api_url,
+    # "prusalink" talks to a Prusa's PrusaLink at api_url (watching only), and
+    # "xtool" talks to an xTool laser at the host of api_url (watching only).
+    provider: Literal["bambu", "klipper", "prusalink", "xtool"] = "bambu"
     api_url: str | None = Field(default=None, max_length=500)
     # Klipper only: which object reports the chamber, e.g. "temperature_sensor
     # enclosure". None means guess from the usual names. Stored in
@@ -188,10 +189,27 @@ def prusalink_identity_from_url(api_url: str) -> tuple[str, str]:
     return serial[:50], host
 
 
+def xtool_identity_from_url(api_url: str) -> tuple[str, str]:
+    """Derive (serial_number, ip_address) for an xTool laser from its address.
+
+    The same arrangement as ``prusalink_identity_from_url``: the laser's own
+    serial is only known once it is paired and answers, and the row needs one
+    before that. ``api_url`` is ``http://<ip>``; the laser is reached on its
+    own WebSocket port, the scheme is only there to share the LAN guard.
+    """
+    host = urlparse(api_url if "://" in api_url else f"http://{api_url}").hostname or ""
+    if not host:
+        raise ValueError("api_url must contain a host")
+    serial = "XTOOL-" + re.sub(r"[^A-Za-z0-9]+", "-", host).strip("-").upper()
+    return serial[:50], host
+
+
 def http_identity_from_url(provider: str | None, api_url: str) -> tuple[str, str]:
     """(serial_number, ip_address) for whichever HTTP provider this printer uses."""
     if provider == "prusalink":
         return prusalink_identity_from_url(api_url)
+    if provider == "xtool":
+        return xtool_identity_from_url(api_url)
     return klipper_identity_from_url(api_url)
 
 
@@ -236,6 +254,29 @@ def normalize_prusalink_url(api_url: str | None) -> str:
     return normalize_moonraker_url(api_url, label="PrusaLink URL")
 
 
+def normalize_xtool_url(api_url: str | None) -> str:
+    """An xTool laser's address as ``http://<ip>``, through the same LAN guard.
+
+    The laser is a LAN device like Moonraker and PrusaLink, so the guard is the
+    same LAN tier; only the label in the message differs. A path or port typed
+    with the address is dropped: the laser is always reached on its own
+    WebSocket port (28900), so only the host means anything.
+    """
+    url = normalize_moonraker_url(api_url, label="xTool address")
+    if not url:
+        return url
+    host = urlparse(url).hostname or ""
+    if not host:
+        raise ValueError("xTool address must contain a host")
+    return f"http://[{host}]" if ":" in host else f"http://{host}"
+
+
+class XtoolPairRequest(BaseModel):
+    """Body of ``POST /printers/xtool/pair``: the laser's IP or ``http://<ip>``."""
+
+    address: str = Field(..., min_length=1, max_length=500)
+
+
 class PrinterCreate(PrinterBase):
     # access_code lives on the input shapes only — never on the default
     # PrinterResponse. Direct exposure on PRINTERS_READ would let a Viewer
@@ -257,11 +298,18 @@ class PrinterCreate(PrinterBase):
         """Klipper printers only need a Moonraker URL; serial/IP/access code are derived.
 
         A Prusa is the same shape with one difference: PrusaLink answers nothing
-        without its API key, so there the key is required too.
+        without its API key, so there the key is required too. An xTool laser
+        needs only its address; its pairing token is optional, as some devices
+        issue none.
         """
-        if not isinstance(data, dict) or data.get("provider") not in ("klipper", "prusalink"):
+        if not isinstance(data, dict) or data.get("provider") not in ("klipper", "prusalink", "xtool"):
             return data
-        if data.get("provider") == "prusalink":
+        if data.get("provider") == "xtool":
+            if not (data.get("api_url") or "").strip():
+                raise ValueError("api_url (the laser's address) is required for xTool printers")
+            api_url = normalize_xtool_url(data.get("api_url"))
+            serial, host = xtool_identity_from_url(api_url)
+        elif data.get("provider") == "prusalink":
             if not (data.get("api_url") or "").strip():
                 raise ValueError("api_url is required for PrusaLink printers")
             if not (data.get("auth_token") or "").strip():
