@@ -281,7 +281,9 @@ class XtoolConnection:
                 self._http.ws_connect(
                     self.url,
                     ssl=_no_verify_ssl_context() if self._scheme == "wss" else False,
-                    timeout=aiohttp.ClientWSTimeout(ws_close=5.0),
+                    # ClientWSTimeout is an old-style attr.s class, whose keyword
+                    # arguments the type checker cannot see; aiohttp takes them.
+                    timeout=aiohttp.ClientWSTimeout(ws_close=5.0),  # pyright: ignore[reportCallIssue]
                     headers={"Origin": ORIGIN},
                     heartbeat=20.0,
                     max_msg_size=0,
