@@ -60,7 +60,7 @@ git diff --stat <current-base>..upstream/main -- \
 
 The current base is recorded at the top of [`features.md`](features.md) and in
 [`../../NOTICE-modifications.md`](../../NOTICE-modifications.md); at the time of writing it is
-`d469ee6e` (since 2026-12-09; before that `98ecaf50`, and `9b2c49d8` before that).
+`2ddb5b51` (since 2026-12-15; before that `d469ee6e`, `98ecaf50` and `9b2c49d8`).
 
 **Look at `upstream/dev`, not only at `upstream/main`.** This is the part that is easy to get wrong.
 Upstream develops on `dev` and moves `main` at release, so `main` can sit still for weeks while the
@@ -102,7 +102,7 @@ git checkout voron
 git rebase --onto upstream/main <current-base> voron
 ```
 
-Or onto a specific release tag: `git rebase --onto v1.3.3 d469ee6e voron`.
+Or onto a specific release tag: `git rebase --onto v1.4.1 2ddb5b51 voron`.
 
 ### 3. Resolve
 
@@ -211,6 +211,49 @@ Run this before and after any sync. Every line should be true.
 ---
 
 ## Sync log
+
+### 2026-12-15: `d469ee6e` → `2ddb5b51` (v1.4.0 + 4)
+
+One upstream release, v1.4.0 (PR #3961, merged 2026-12-11), plus four commits: 1,110 upstream
+commits, 1,340 upstream files, 94 of them also touched by the fork. Done on branch `voron-140` in a
+worktree outside OneDrive. 118 of 119 commits replayed; one dropped as empty (`516fcb17`, the ko.ts
+comma, already restored while resolving C1). No feature landed upstream, but three came close and
+stay, for now:
+
+- **E3 job name vs upstream's queue label (#3847).** Upstream's label is display, filter and the
+  archive note; E3 renames the file the printer is handed. Both fields ride in every queue payload
+- **B8 vs upstream's SpoolBuddy pending load (#3756).** Upstream's is started by a SpoolBuddy device
+  and kept in memory; B8 is started from the inventory and persisted. Upstream also moved slot
+  assignment into one service, which B8 could call instead of its own path — worth a look
+- **B6 vs upstream's nozzle-temperature range (#3769, #3768).** The spool form has a visible,
+  optional range now, sent only when typed or filled from a preset. B6's hidden
+  `formData.nozzle_temp_*` fields are gone; the OFDB lookup fills upstream's range through a new
+  `onNozzleTemps` prop, as if typed
+
+What needed a hand, beyond locale files and import lines:
+
+- `print_scheduler.py`: upstream's `stall_ip` (#3790) goes into the Bambu branch's `with_ftp_retry`
+- `printer_manager.py`: upstream's `on_ams_presence_change` goes into the Bambu client branch only
+- `PrintersPage.tsx`: upstream rewrote the AMS card (`cardColumns = max(4, n)`, rack AMS); a Klipper
+  MMU now sets `cardColumns` to its gate count. The connection label has four states
+  (`connectionState`); Klipper's fault label slots in after "connected". The plate-changer chip
+  (#3575) sits before the Klipper firmware badge. Library cleanup after a direct print needs
+  upstream's permission check *and* A16's `!fromLibrary`
+- `routes/printers.py`: upstream's plates-remaining clamp runs before the Klipper/PrusaLink
+  `api_url` → `ip_address` derivation; `_klippy_field` sits next to `_queue_preheat_status`
+- `routes/inventory.py`: upstream no longer imports `slot_unlink_grace`, `spool_swaps`,
+  `get_spool_move_lock` or `spool_present` there
+- `main.py`: upstream's `keep_on_printer` early return comes before C4's Klipper timelapse delete
+- `install/update.sh`: upstream's `warn_old_node` (Node 22.12) next to the fork's
+  `run_as_service`; every other hunk applied cleanly
+- `frontend/index.html`: upstream's `notranslate` meta (#3647) kept, title Printhok
+- `check-i18n-parity.mjs`: upstream's new allowed names next to the fork's; `Klipper (Moonraker)`
+  is escaped now, as `22ff68ac` meant
+- `de.ts`: upstream switched German to "Sie" (#3734); the fork's German keys were already formal
+- New gap closed in `81e2a1b0`: upstream's 3D Filament Profiles client sent
+  `Bambuddy/<Printhok's version>` as its User-Agent; it sends the fork's now
+- `core/config.py`: `APP_VERSION` stays Printhok's own; `GITHUB_REPO` the fork
+
 
 ### 2026-12-09: `98ecaf50` → `d469ee6e` (v1.3.2 + 3)
 

@@ -4,7 +4,7 @@ Every change this fork makes to [maziggy/bambuddy](https://github.com/maziggy/ba
 for, which files carry it, and what is still open. This is the checklist for a rebase: after moving
 the series onto a new upstream base, everything below must still be true.
 
-Base: upstream `main` at `d469ee6e` (v1.3.2 + 3, since 2026-12-09; before that `98ecaf50`). Commits are given as they exist on `voron` today; a rebase
+Base: upstream `main` at `2ddb5b51` (v1.4.0 + 4, since 2026-12-15; before that `d469ee6e`). Commits are given as they exist on `voron` today; a rebase
 rewrites the SHAs but not the order or the subjects.
 
 **Legend:** ✅ done and in use · ⚠️ done with a known gap · ⬜ deliberately not done
@@ -305,6 +305,10 @@ Search OFD from the Add Spool form and fill the fields from the result. New
 under Settings → Filament controls. Documented separately in
 [`docs/open-filament-database.md`](../open-filament-database.md).
 
+Since v1.4.0 upstream's spool form has its own optional nozzle-temperature range (#3769). The
+lookup fills that visible range (through `onNozzleTemps`, as if typed, so it is saved) instead of
+the two hidden form fields it used to carry.
+
 ### B7 · Moonraker subnet scan ✅ `fff5c138`
 
 "Add printer" discovery also probes port 7125, so a second Klipper machine is found the same way a
@@ -316,6 +320,10 @@ Bambu is. `services/discovery.py`.
 30-minute timeout, `services/pending_slot_assignment.py`, and controls in the inventory list and the
 slot dialog. The default target is **any printer** — that is the point of the feature — and you can
 still pick one; opened from a slot dialog, that printer is preselected.
+
+Upstream v1.4.0 has a cousin: a SpoolBuddy device can ask for a *pending load* (#3756), kept in
+memory and started by the device, not the inventory. Upstream also routes every slot assignment
+through one service now; B8 could use it instead of its own path.
 
 ### B9 · Notify (iOS) Live Activity provider — landed upstream, dropped
 
@@ -614,6 +622,10 @@ Bambu path replaces spaces because the firmware parses `ftp://{filename}` as a U
 Moonraker keeps them because it takes the name over an HTTP multipart upload, and the plate
 suffix survives so two plates of one job cannot overwrite each other. Not offered on the
 bulk update, where one label across many items would have every upload overwrite the last.
+
+Upstream v1.4.0 added its own queue **label** (#3847): shown on the card, filterable, and the
+archive note of the print. It does not touch the file name, so it does not replace E3; both are
+sent in every queue payload.
 
 ### E4 · Bounded Klipper downloads, and the A0 read ✅ `f2e744c6`
 
