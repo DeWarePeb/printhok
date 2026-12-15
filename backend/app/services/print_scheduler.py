@@ -85,7 +85,6 @@ from backend.app.services.drying_plan import (
     resolve_material_key,
 )
 from backend.app.services.filament_deficit import FilamentDeficit, compute_deficit_for_queue_item
-from backend.app.services.moonraker_dispatch import moonraker_remote_filename, upload_to_moonraker
 from backend.app.services.finance_budget import (
     create_budget_reservation,
     is_billing_enabled,
@@ -94,6 +93,7 @@ from backend.app.services.finance_budget import (
 )
 from backend.app.services.ha_sensor_manager import ha_sensor_manager
 from backend.app.services.inventory_stock import StockEntry, inventory_stock, stock_in
+from backend.app.services.moonraker_dispatch import moonraker_remote_filename, upload_to_moonraker
 from backend.app.services.mqtt_relay import mqtt_relay
 from backend.app.services.notification_service import notification_service
 from backend.app.services.plate_changer import is_count_pending, is_count_unknown
