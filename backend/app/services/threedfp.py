@@ -27,7 +27,7 @@ from typing import Any
 
 import httpx
 
-from backend.app.core.config import APP_VERSION
+from backend.app.core.config import USER_AGENT as _PRINTHOK_USER_AGENT
 
 logger = logging.getLogger(__name__)
 
@@ -37,7 +37,10 @@ CLIENT_ID = "bambuddy"
 # then sync without connecting again. What works now is /me's active_scopes.
 SCOPE = "filaments:read spools:read spools:write"
 DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code"
-USER_AGENT = f"Bambuddy/{APP_VERSION}"
+# Voron patch series: the fork's own client identity (see config.USER_AGENT),
+# not "Bambuddy/<Printhok's version>". CLIENT_ID stays: it is the OAuth client
+# 3D Filament Profiles registered.
+USER_AGENT = _PRINTHOK_USER_AGENT
 
 # A filament record changes rarely, and a free account has 100 requests a
 # month, so a record is kept for a day (3DFP's own suggestion).
