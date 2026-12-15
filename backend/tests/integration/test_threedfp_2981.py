@@ -17,7 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.api.routes.threedfp import parse_lookup
-from backend.app.core.config import APP_VERSION
+from backend.app.core.config import USER_AGENT
 from backend.app.core.permissions import DEFAULT_GROUPS, Permission
 from backend.app.models.settings import Settings
 from backend.app.models.spool import Spool
@@ -160,7 +160,7 @@ class TestConnecting:
         assert form["client_id"] == "bambuddy"
         assert form["scope"] == "filaments:read spools:read spools:write"
         assert form["device_name"].startswith("Bambuddy on ")
-        assert request.headers["User-Agent"] == f"Bambuddy/{APP_VERSION}"
+        assert request.headers["User-Agent"] == USER_AGENT
         # Auth is off: the pending code is in the settings table, under a key a
         # Git backup writes as a placeholder.
         row = (
