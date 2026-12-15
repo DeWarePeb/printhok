@@ -268,6 +268,32 @@ def test_external_spool_slot_round_trip():
     assert client.state.raw_data["vt_tray"][0]["tray_type"] == ""
 
 
+def test_external_slot_takes_upstreams_slot_arguments():
+    """The inventory routes pass a Bambu client's multi-colour and weight arguments too (1.4.0)."""
+    from backend.app.services.slot_filament_weight import FilamentWeight
+
+    client = _FakePrusaLink([_status()], **_callbacks())
+    client.request_status_update()
+    assert (
+        client.ams_set_filament_setting(
+            ams_id=255,
+            tray_id=0,
+            tray_info_idx="GFL99",
+            tray_type="PETG",
+            tray_sub_brands="Prusament",
+            tray_color="#ff6600",
+            nozzle_temp_min=230,
+            nozzle_temp_max=250,
+            setting_id="",
+            tray_colors=None,
+            tray_ctype=None,
+            then_weight=FilamentWeight(total=1000, remain=500, rfid=False),
+        )
+        is True
+    )
+    assert client.state.raw_data["vt_tray"][0]["tray_type"] == "PETG"
+
+
 # ---------------------------------------------------------------- connection
 
 

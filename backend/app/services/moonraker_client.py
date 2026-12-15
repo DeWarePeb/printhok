@@ -41,6 +41,7 @@ import httpx
 
 from backend.app.services.bambu_mqtt import MQTTLogEntry, PrinterState
 from backend.app.services.moonraker_stream import MoonrakerStatusStream, merge_status
+from backend.app.services.slot_filament_weight import FilamentWeight
 
 logger = logging.getLogger(__name__)
 
@@ -1097,6 +1098,10 @@ class MoonrakerClient:
         nozzle_temp_min: int,
         nozzle_temp_max: int,
         setting_id: str = "",  # noqa: ARG002
+        # Bambu-only (multi-colour cols, set_filament_weight): taken, not used.
+        tray_colors: list[str] | None = None,  # noqa: ARG002
+        tray_ctype: int | None = None,  # noqa: ARG002
+        then_weight: FilamentWeight | None = None,  # noqa: ARG002
     ) -> bool:
         """Record what is loaded on the single external slot (AMS 255 / tray 0).
 
