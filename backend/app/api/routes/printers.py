@@ -78,7 +78,6 @@ from backend.app.services import (
     plate_clear,
     provider_options,
 )
-from backend.app.services.moonraker_client import MoonrakerClient, probe_moonraker
 from backend.app.services.bambu_ftp import (
     DownloadDeadlineExceeded,
     FileNotOnPrinterError,
@@ -94,6 +93,7 @@ from backend.app.services.bambu_ftp import (
 from backend.app.services.drying_plan import blank_slot_trays, load_material_table, plan_drying
 from backend.app.services.hms_actions import HMSAction
 from backend.app.services.inventory_stock import inventory_stock
+from backend.app.services.moonraker_client import MoonrakerClient, probe_moonraker
 from backend.app.services.panda_breath import panda_breath_service
 from backend.app.services.pause_eta import next_pause
 from backend.app.services.plate_changer import clear_count_unknown
