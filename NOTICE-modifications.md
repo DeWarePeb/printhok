@@ -52,6 +52,47 @@ pause/resume/stop and an archive with the print file, but no upload or dispatch.
   `backend/app/schemas/printer.py`, `backend/app/main.py`.
 - **Frontend:** a third printer type with a PrusaLink URL and API key, and a PrusaLink badge.
 
+### xTool (fork-original, transport ported from thecodingdad/ha-xtool)
+
+Printers with `provider = "xtool"` are xTool lasers (written for the M2), watched over xTool's V2
+protocol: status, the job lifecycle into the archive, and pause/resume/cancel, but no upload,
+dispatch, camera or temperatures.
+
+- **New:** `backend/app/services/xtool_wsv2.py` — the transport: the TLS WebSocket on port 28900,
+  the 10-byte frame envelope with its two CRC-16/ARC sums, the parity handshake with button pairing,
+  and the heartbeat. **Ported** from the `xtool` Home Assistant integration,
+  [thecodingdad/ha-xtool](https://github.com/thecodingdad/ha-xtool)
+  (`custom_components/xtool/protocols/ws_v2/protocol.py` and `docs/PROTOCOL.md`), which is under the
+  MIT license; its notice is reproduced below.
+- **New:** `backend/app/services/xtool_client.py` — a client with the same duck-typed surface on its
+  own thread and event loop; maps the laser's modes and job events onto the print lifecycle.
+- **New:** `POST /printers/xtool/pair`, which waits for the button on the laser and returns the
+  pairing token kept in the printer's `auth_token`.
+- **Modified hooks:** `backend/app/services/printer_manager.py`, `print_scheduler.py`,
+  `usage_tracker.py`, `virtual_printer/mqtt_bridge.py`, `backend/app/api/routes/printers.py`,
+  `firmware.py`, `backend/app/schemas/printer.py`, `backend/app/main.py`.
+- **Frontend:** a fourth printer type with the laser's address and a Pair step, an xTool badge, and
+  no temperatures on its card.
+
+> MIT License
+>
+> Copyright (c) 2026 thecodingdad
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+> associated documentation files (the "Software"), to deal in the Software without restriction,
+> including without limitation the rights to use, copy, modify, merge, publish, distribute,
+> sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+> furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all copies or
+> substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+> NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+> NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES
+> OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+> CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
 ## 2. Features ported from vmhomelab/printbuddy
 
 [vmhomelab/printbuddy](https://github.com/vmhomelab/printbuddy) is itself an AGPL-3.0 fork of
