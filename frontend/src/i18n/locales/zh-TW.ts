@@ -1246,7 +1246,8 @@ export default {
     },
     nozzleSlotEmpty: '槽位 {{slot}} — 空',
     unknownModel: '未知型號',
-    xtoolOfflineHint: '離線。如果雷射雕刻機已重設，請在印表機設定中重新配對。',
+    xtoolOfflineHint: '離線。雷射雕刻機已關機或無法透過網路連線。',
+    xtoolPairingRequired: '需要配對：請在印表機設定中重新配對雷射雕刻機。',
     wifiTitle: 'WiFi：{{signal}} dBm - {{strength}}',
     badgeOk: '正常',
     maintenanceBadge: {

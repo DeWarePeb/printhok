@@ -1254,7 +1254,8 @@ export default {
     },
     nozzleSlotEmpty: 'Slot {{slot}} — Empty',
     unknownModel: 'Unknown Model',
-    xtoolOfflineHint: 'Offline. If the laser was reset, pair it again in the printer\'s settings.',
+    xtoolOfflineHint: 'Offline. The laser is switched off or cannot be reached on the network.',
+    xtoolPairingRequired: 'Pairing required: pair the laser again from the printer settings.',
     wifiTitle: 'WiFi: {{signal}} dBm - {{strength}}',
     badgeOk: 'OK',
     maintenanceBadge: {

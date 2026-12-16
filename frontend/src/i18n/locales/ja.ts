@@ -1245,7 +1245,8 @@ export default {
     },
     nozzleSlotEmpty: 'スロット{{slot}} — 空',
     unknownModel: '不明なモデル',
-    xtoolOfflineHint: 'オフラインです。レーザーをリセットした場合は、プリンター設定で再度ペアリングしてください。',
+    xtoolOfflineHint: 'オフラインです。レーザーの電源が切れているか、ネットワーク上で接続できません。',
+    xtoolPairingRequired: 'ペアリングが必要です：プリンター設定からレーザーを再度ペアリングしてください。',
     wifiTitle: 'WiFi: {{signal}} dBm - {{strength}}',
     badgeOk: '正常',
     maintenanceBadge: {

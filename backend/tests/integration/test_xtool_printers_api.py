@@ -108,3 +108,36 @@ async def test_the_file_manager_never_reaches_for_ftps(async_client: AsyncClient
     assert download.status_code == 400
     assert storage.json() == {"used_bytes": None, "free_bytes": None}
     ftps.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.integration
+@pytest.mark.parametrize("flag", [True, False])
+async def test_status_says_when_the_laser_wants_pairing_again(async_client: AsyncClient, printer_factory, flag):
+    """The card reads ``pairing_required`` off the status, REST and websocket alike."""
+    from backend.app.services.bambu_mqtt import PrinterState
+    from backend.app.services.printer_manager import printer_state_to_dict
+
+    printer = await printer_factory(
+        name="M2", provider="xtool", api_url="http://192.168.2.42", serial_number="XTOOL-192-168-2-42", model=None
+    )
+    state = PrinterState()
+    state.raw_data = {"provider": "xtool", "pairing_required": flag, "ams": [], "vt_tray": []}
+    with patch("backend.app.api.routes.printers.printer_manager.get_status", return_value=state):
+        response = await async_client.get(f"/api/v1/printers/{printer.id}/status")
+    assert response.status_code == 200, response.text
+    assert response.json()["connected"] is False
+    assert response.json()["pairing_required"] is flag
+    assert printer_state_to_dict(state, printer.id)["pairing_required"] is flag
+
+
+@pytest.mark.asyncio
+@pytest.mark.integration
+async def test_a_bambu_status_never_asks_for_pairing(async_client: AsyncClient, printer_factory):
+    from backend.app.services.bambu_mqtt import PrinterState
+
+    printer = await printer_factory()
+    with patch("backend.app.api.routes.printers.printer_manager.get_status", return_value=PrinterState()):
+        response = await async_client.get(f"/api/v1/printers/{printer.id}/status")
+    assert response.status_code == 200, response.text
+    assert response.json()["pairing_required"] is False

@@ -1246,7 +1246,8 @@ export default {
     },
     nozzleSlotEmpty: '槽位 {{slot}} — 空',
     unknownModel: '未知型号',
-    xtoolOfflineHint: '离线。如果激光雕刻机已重置，请在打印机设置中重新配对。',
+    xtoolOfflineHint: '离线。激光雕刻机已关机或无法通过网络访问。',
+    xtoolPairingRequired: '需要配对：请在打印机设置中重新配对激光雕刻机。',
     wifiTitle: 'WiFi：{{signal}} dBm - {{strength}}',
     badgeOk: '正常',
     maintenanceBadge: {

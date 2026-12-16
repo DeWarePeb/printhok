@@ -1251,7 +1251,8 @@ export default {
     },
     nozzleSlotEmpty: 'Slot {{slot}} — Leeg',
     unknownModel: 'Onbekend model',
-    xtoolOfflineHint: 'Offline. Is de laser gereset, koppel hem dan opnieuw in de printerinstellingen.',
+    xtoolOfflineHint: 'Offline. De laser staat uit of is niet bereikbaar op het netwerk.',
+    xtoolPairingRequired: 'Koppelen nodig: koppel de laser opnieuw via de printerinstellingen.',
     wifiTitle: 'Wifi: {{signal}} dBm - {{strength}}',
     badgeOk: 'OK',
     maintenanceBadge: {

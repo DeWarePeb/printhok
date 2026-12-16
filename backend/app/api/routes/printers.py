@@ -1122,6 +1122,8 @@ async def _printer_status(db: AsyncSession, printer: Printer) -> PrinterStatus:
         # Voron patch series: Klipper's own reason for going quiet.
         klippy_state=_klippy_field(state, "state"),
         klippy_message=_klippy_field(state, "message"),
+        # xTool (G1): the laser wants pairing again; the client stamps it.
+        pairing_required=raw_data.get("pairing_required") is True,
         ams_filament_backup=state.ams_filament_backup if state else None,
         awaiting_plate_clear=printer_manager.is_awaiting_plate_clear(printer_id),
         queue_preheat=_queue_preheat_status(printer_id),

@@ -1246,7 +1246,8 @@ export default {
     },
     nozzleSlotEmpty: 'Ranura {{slot}} — Vacía',
     unknownModel: 'Modelo desconocido',
-    xtoolOfflineHint: 'Sin conexión. Si el láser se ha restablecido, vuelve a emparejarlo en los ajustes de la impresora.',
+    xtoolOfflineHint: 'Sin conexión. El láser está apagado o no se puede alcanzar en la red.',
+    xtoolPairingRequired: 'Emparejamiento necesario: vuelve a emparejar el láser desde los ajustes de la impresora.',
     wifiTitle: 'WiFi: {{signal}} dBm - {{strength}}',
     badgeOk: 'Correcto',
     maintenanceBadge: {

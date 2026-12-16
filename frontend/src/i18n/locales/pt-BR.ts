@@ -1246,7 +1246,8 @@ export default {
     },
     nozzleSlotEmpty: 'Slot {{slot}} — Vazio',
     unknownModel: 'Modelo desconhecido',
-    xtoolOfflineHint: 'Offline. Se o laser foi resetado, pareie-o novamente nas configurações da impressora.',
+    xtoolOfflineHint: 'Offline. O laser está desligado ou não pode ser alcançado na rede.',
+    xtoolPairingRequired: 'Pareamento necessário: pareie o laser novamente nas configurações da impressora.',
     wifiTitle: 'Wi-Fi: {{signal}} dBm - {{strength}}',
     badgeOk: 'OK',
     maintenanceBadge: {
