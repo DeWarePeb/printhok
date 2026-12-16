@@ -998,6 +998,9 @@ export interface PrinterStatus {
   // Bambu printers and for a Klipper printer that is answering normally.
   klippy_state?: string | null;
   klippy_message?: string | null;
+  // xTool laser (G1): it refused the stored token and the client stopped
+  // asking; offline until it is paired again from the printer settings.
+  pairing_required?: boolean;
 }
 
 export type PandaBreathMode = 'auto mode' | 'power on' | 'filament drying';

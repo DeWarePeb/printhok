@@ -1205,7 +1205,8 @@ export default {
     },
     nozzleSlotEmpty: 'Fack {{slot}} — Tomt',
     unknownModel: 'Okänd modell',
-    xtoolOfflineHint: 'Offline. Om lasern har återställts, parkoppla den igen i skrivarens inställningar.',
+    xtoolOfflineHint: 'Offline. Lasern är avstängd eller kan inte nås på nätverket.',
+    xtoolPairingRequired: 'Parkoppling krävs: parkoppla lasern igen i skrivarens inställningar.',
     wifiTitle: 'Wi-Fi: {{signal}} dBm - {{strength}}',
     badgeOk: 'OK',
     maintenanceBadge: {

@@ -1921,6 +1921,10 @@ def printer_state_to_dict(
 
     result = {
         "connected": state.connected,
+        # xTool (G1): offline because the laser wants pairing again. Sent here
+        # too, so the card says so the moment the client gives up, not at the
+        # next 30 s status poll.
+        "pairing_required": raw_data.get("pairing_required") is True,
         "state": state.state,
         "current_print": state.current_print,
         "subtask_name": state.subtask_name,

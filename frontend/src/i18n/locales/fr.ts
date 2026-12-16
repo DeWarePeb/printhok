@@ -1245,7 +1245,8 @@ export default {
     },
     nozzleSlotEmpty: 'Slot {{slot}} — Vide',
     unknownModel: 'Modèle inconnu',
-    xtoolOfflineHint: 'Hors ligne. Si le laser a été réinitialisé, appairez-le à nouveau dans les réglages de l\'imprimante.',
+    xtoolOfflineHint: 'Hors ligne. Le laser est éteint ou injoignable sur le réseau.',
+    xtoolPairingRequired: 'Appairage requis : appairez à nouveau le laser depuis les réglages de l\'imprimante.',
     wifiTitle: 'WiFi : {{signal}} dBm - {{strength}}',
     badgeOk: 'OK',
     maintenanceBadge: {

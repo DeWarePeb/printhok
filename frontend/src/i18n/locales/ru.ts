@@ -1212,7 +1212,8 @@ export default {
     },
     nozzleSlotEmpty: 'Слот {{slot}} — пусто',
     unknownModel: 'Неизвестная модель',
-    xtoolOfflineHint: 'Не в сети. Если лазер был сброшен, сопрягите его заново в настройках принтера.',
+    xtoolOfflineHint: 'Не в сети. Лазер выключен или недоступен в сети.',
+    xtoolPairingRequired: 'Требуется сопряжение: сопрягите лазер заново в настройках принтера.',
     wifiTitle: 'Wi-Fi: {{signal}} дБм — {{strength}}',
     badgeOk: 'Норма',
     maintenanceBadge: {

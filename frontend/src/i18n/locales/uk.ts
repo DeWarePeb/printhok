@@ -1259,7 +1259,8 @@ export default {
     },
     nozzleSlotEmpty: 'Слот {{slot}} — порожньо',
     unknownModel: 'Невідома модель',
-    xtoolOfflineHint: 'Не в мережі. Якщо лазер було скинуто, сполучіть його знову в налаштуваннях принтера.',
+    xtoolOfflineHint: 'Не в мережі. Лазер вимкнено або він недоступний у мережі.',
+    xtoolPairingRequired: 'Потрібне сполучення: сполучіть лазер знову в налаштуваннях принтера.',
     wifiTitle: 'Wi-Fi: {{signal}} дБм — {{strength}}',
     badgeOk: 'Норма',
     maintenanceBadge: {

@@ -1002,6 +1002,10 @@ class PrinterStatus(BaseModel):
     # cannot. None for Bambu printers and for a Klipper printer that is fine.
     klippy_state: str | None = None
     klippy_message: str | None = None
+    # xTool laser (G1): the laser refused the stored token and the client stopped
+    # asking (each try puts it in its pairing screen). It is offline until it is
+    # paired again from the printer settings. False for every other printer.
+    pairing_required: bool = False
     # AMS Filament Backup ("auto-switch" to a second spool when one runs out).
     # True = ON, False = OFF, None = unknown / unsupported (A1 family — protocol field
     # not yet identified). UI treats None as "status unavailable", not as a hard disable.

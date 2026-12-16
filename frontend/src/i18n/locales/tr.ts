@@ -1245,7 +1245,8 @@ export default {
     },
     nozzleSlotEmpty: 'Yuva {{slot}} — Boş',
     unknownModel: 'Bilinmeyen Model',
-    xtoolOfflineHint: 'Çevrimdışı. Lazer sıfırlandıysa yazıcı ayarlarından yeniden eşleştirin.',
+    xtoolOfflineHint: 'Çevrimdışı. Lazer kapalı ya da ağda erişilemiyor.',
+    xtoolPairingRequired: 'Eşleştirme gerekli: lazeri yazıcı ayarlarından yeniden eşleştirin.',
     wifiTitle: 'Wi-Fi: {{signal}} dBm - {{strength}}',
     badgeOk: 'Tamam',
     maintenanceBadge: {

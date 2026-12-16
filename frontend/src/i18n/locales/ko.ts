@@ -1214,7 +1214,8 @@ export default {
     },
     nozzleSlotEmpty: '슬롯 {{slot}} — 비어 있음',
     unknownModel: '알 수 없는 모델',
-    xtoolOfflineHint: '오프라인입니다. 레이저를 초기화했다면 프린터 설정에서 다시 페어링하세요.',
+    xtoolOfflineHint: '오프라인입니다. 레이저가 꺼져 있거나 네트워크에서 연결할 수 없습니다.',
+    xtoolPairingRequired: '페어링 필요: 프린터 설정에서 레이저를 다시 페어링하세요.',
     wifiTitle: 'WiFi: {{signal}} dBm - {{strength}}',
     badgeOk: '정상',
     maintenanceBadge: {

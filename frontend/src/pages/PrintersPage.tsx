@@ -2811,6 +2811,11 @@ function PrinterCard({
     disconnected: 'klippyDisconnected',
   };
   const klippyFault = !status?.connected && status?.klippy_state ? KLIPPY_FAULT_KEYS[status.klippy_state] ?? null : null;
+  // An xTool laser (G1) is watched, not driven: it has no filament, fans,
+  // chamber light, speed levels, axes to jog, files to browse or jobs to send
+  // (it runs .xf projects from xTool Studio). Its card keeps the status, the job
+  // and pause / resume / stop, which its client supports.
+  const isLaser = printer.provider === 'xtool';
   // #2532: the K-profile line only exists on slots the printer has actually
   // calibrated. The AMS units and the external-spool group are flex siblings in
   // one row, so on a card that shows a value anywhere, the slots without one
@@ -4619,10 +4624,10 @@ function PrinterCard({
       className={`relative flex h-full flex-col ${isSelected ? 'ring-2 ring-bambu-green' : ''} ${selectionMode || viewMode === 'compact' ? 'cursor-pointer' : ''}`}
       style={cardScaleStyle}
       onClick={handleCardClick}
-      onDragEnter={handleCardDragEnter}
-      onDragOver={handleCardDragOver}
-      onDragLeave={handleCardDragLeave}
-      onDrop={handleCardDrop}
+      onDragEnter={isLaser ? undefined : handleCardDragEnter}
+      onDragOver={isLaser ? undefined : handleCardDragOver}
+      onDragLeave={isLaser ? undefined : handleCardDragLeave}
+      onDrop={isLaser ? undefined : handleCardDrop}
     >
       {/* Selection mode click overlay — captures all clicks, preventing nested interactions */}
       {selectionMode && (
@@ -4857,9 +4862,18 @@ function PrinterCard({
                 </button>
               )}
               {/* An xTool laser that forgot its token stops asking (each try would
-                  put it in its pairing screen), so offline can mean "pair again". */}
-              {printer.is_active !== false && connectionState === 'offline' && printer.provider === 'xtool' && (
-                <p className="w-full text-xs text-bambu-gray break-words">{t('printers.xtoolOfflineHint')}</p>
+                  put it in its pairing screen); the client says so, and then
+                  offline means "pair again". Otherwise it is off or unreachable. */}
+              {printer.is_active !== false && connectionState === 'offline' && isLaser && (
+                status?.pairing_required ? (
+                  <p data-testid="xtool-offline-reason" className="w-full text-xs text-status-error/90 break-words">
+                    {t('printers.xtoolPairingRequired')}
+                  </p>
+                ) : (
+                  <p data-testid="xtool-offline-reason" className="w-full text-xs text-bambu-gray break-words">
+                    {t('printers.xtoolOfflineHint')}
+                  </p>
+                )
               )}
               {/* Network connection indicator */}
               {status?.connected && status?.wired_network && (
@@ -4891,8 +4905,8 @@ function PrinterCard({
                   {wifiSignal}dBm
                 </span>
               )}
-              {/* HMS Status Indicator */}
-              {status?.connected && (() => {
+              {/* HMS Status Indicator — Bambu's health codes; a laser has none */}
+              {status?.connected && !isLaser && (() => {
                 const knownErrors = status.hms_errors ? filterKnownHMSErrors(status.hms_errors) : [];
                 return (
                   <button
@@ -5300,6 +5314,7 @@ function PrinterCard({
 
                   return (
                     <div className="p-2 bg-bambu-dark rounded-[10px] relative overflow-hidden">
+                      {!isLaser && (
                       <button
                         onClick={() => setShowSkipObjectsModal(true)}
                         disabled={!canSkipObjects}
@@ -5325,6 +5340,7 @@ function PrinterCard({
                           </span>
                         )}
                       </button>
+                      )}
                       <div className="flex items-stretch gap-2">
                         <CoverImage
                           url={coverUrl}
@@ -5851,8 +5867,9 @@ function PrinterCard({
                       up on the left under the icons (justify-between puts a
                       line's only item at its start) (#3663). */}
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
-                    {/* Left: Secondary controls */}
+                    {/* Left: Secondary controls (none on a laser) */}
                     <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                      {!isLaser && (<>
                       <button
                         onClick={() => chamberLightMutation.mutate(!status.chamber_light)}
                         disabled={!status.connected || chamberLightMutation.isPending || !hasPermission('printers:control')}
@@ -6173,7 +6190,7 @@ function PrinterCard({
                           )}
                         </div>
                       ))()}
-
+                      </>)}
                     </div>
 
                     {/* Right: Print Control Buttons */}
@@ -6230,7 +6247,7 @@ function PrinterCard({
             })()}
 
             {/* AMS Units - 2-Column Grid Layout */}
-            {(amsData?.length > 0 || status.vt_tray.length > 0) && viewMode === 'expanded' && (() => {
+            {(amsData?.length > 0 || status.vt_tray.length > 0) && !isLaser && viewMode === 'expanded' && (() => {
               // Separate regular AMS (4-tray) from HT AMS (1-tray), by unit id
               const regularAms = amsData.filter(ams => !isAmsHtUnit(ams.id));
               const htAms = amsData.filter(ams => isAmsHtUnit(ams.id));
@@ -7904,6 +7921,9 @@ function PrinterCard({
                     <Terminal className="w-[var(--pc-i4,1rem)] h-[var(--pc-i4,1rem)]" />
                   </Button>
                 )}
+                {/* A laser has no files Printhok can browse and takes no jobs
+                    from it, so neither the file manager nor Print. */}
+                {!isLaser && (<>
                 <Button
                   variant="secondary"
                   size="sm"
@@ -7935,6 +7955,7 @@ function PrinterCard({
                   <PrinterIcon className="w-[var(--pc-i4,1rem)] h-[var(--pc-i4,1rem)]" />
                   {t('common.print')}
                 </Button>
+                </>)}
               </div>
             </div>
         </div>
