@@ -7,7 +7,7 @@
  * offline.
  */
 import { describe, it, expect, beforeEach } from 'vitest';
-import { screen, waitFor, within } from '@testing-library/react';
+import { waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { render } from '../utils';
 import { PrintersPage } from '../../pages/PrintersPage';
