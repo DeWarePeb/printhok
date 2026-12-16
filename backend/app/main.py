@@ -13041,6 +13041,14 @@ async def _recover_dead_printer_sessions() -> int:
 
     for printer_id, client in list(printer_manager._clients.items()):
         try:
+            if isinstance(client, FORK_PROVIDER_CLIENTS):
+                # Klipper, PrusaLink and xTool clients reconnect on their own
+                # (a poll loop or a reconnect loop, no paho thread), and keep
+                # _last_message_time on time.monotonic(), not time.time(). Read
+                # here as a wall-clock time it put an xTool laser that was
+                # switched off "offline for 1793904742s", and every sweep closed
+                # its connection while it was trying to come back.
+                continue
             if client.state.connected:
                 _connection_watchdog_last_attempt.pop(printer_id, None)
                 _connection_watchdog_port_closed_noted.discard(printer_id)

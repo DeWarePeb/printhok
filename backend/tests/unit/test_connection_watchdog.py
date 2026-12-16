@@ -290,3 +290,52 @@ class TestLoopSurvivesAStrayCancel:
             done, _ = await asyncio.wait({task}, timeout=5)
         assert task in done
         assert task.cancelled() or task.exception() is None
+
+
+class TestLeavesForkProvidersAlone:
+    """Klipper, PrusaLink and xTool clients reconnect on their own.
+
+    They keep ``_last_message_time`` on ``time.monotonic()`` and have no paho
+    thread, so the sweep read an xTool laser that had been switched off as
+    offline for 1.8e9 s with a dead network thread, and closed its connection
+    every five minutes (2026-12-16 on LXC 109).
+    """
+
+    @pytest.mark.asyncio
+    async def test_an_offline_xtool_laser_is_left_to_its_own_reconnect(self):
+        from backend.app.services.xtool_client import XtoolClient
+
+        client = XtoolClient("192.0.2.42", "token", serial_number="XTOOL-TEST")
+        client._last_message_time = time.monotonic() - 2000
+        client.force_reconnect_stale_session = MagicMock()
+
+        assert await _sweep({6: client}) == 0
+        client.force_reconnect_stale_session.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_offline_klipper_and_prusalink_printers_are_left_alone(self):
+        from backend.app.services.moonraker_client import MoonrakerClient
+        from backend.app.services.prusalink_client import PrusaLinkClient
+
+        klipper = MoonrakerClient("http://192.0.2.66", serial_number="KLIPPER-TEST")
+        prusa = PrusaLinkClient("http://192.0.2.62", "key", serial_number="PRUSALINK-TEST")
+        for client in (klipper, prusa):
+            client._last_message_time = time.monotonic() - 2000
+            client.force_reconnect_stale_session = MagicMock()
+
+        assert await _sweep({4: klipper, 5: prusa}) == 0
+        klipper.force_reconnect_stale_session.assert_not_called()
+        prusa.force_reconnect_stale_session.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_a_bambu_printer_next_to_them_is_still_rebuilt(self):
+        from backend.app.services.xtool_client import XtoolClient
+
+        laser = XtoolClient("192.0.2.42", "token")
+        laser._last_message_time = time.monotonic() - 2000
+        laser.force_reconnect_stale_session = MagicMock()
+        bambu = _client(connected=False, last_message_age=32718.0)
+
+        assert await _sweep({3: bambu, 6: laser}) == 1
+        bambu.force_reconnect_stale_session.assert_called_once()
+        laser.force_reconnect_stale_session.assert_not_called()
