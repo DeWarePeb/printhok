@@ -49,6 +49,12 @@ def lacks_builtin_camera(printer: Any) -> bool:
     return isinstance(provider, str) and provider not in ("", "bambu", PROVIDER)
 
 
+def lacks_ftps(printer: Any) -> bool:
+    """Any printer that is not a Bambu: no FTPS file service, nor a Bambu camera."""
+    provider = getattr(printer, "provider", None)
+    return isinstance(provider, str) and provider not in ("", "bambu")
+
+
 def to_jpeg(data: bytes) -> bytes:
     """PrusaLink serves PNG with transparency; the camera routes promise JPEG."""
     with Image.open(io.BytesIO(data)) as img:

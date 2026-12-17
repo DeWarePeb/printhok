@@ -944,6 +944,10 @@ camera, a PrusaLink or Klipper printer gets no notification snapshot, in-print f
 rather than a refused grab on port 6000 (5198 on Frits in the log of 2026-12-17, one per progress
 tick, because a failed grab never starts the in-print bank's throttle). PrusaLink and xTool also take
 no timelapse baseline (`_records_no_timelapse`); Klipper keeps it for moonraker-timelapse.
+The SD-card clean-up and the cover route (`/printers/{id}/cover`) dial no FTPS on them either
+(`prusalink_camera.lacks_ftps`): Frits spent twelve seconds after a print and three refused
+connections per page load on it. A Prusa's cover without a 3MF on disk is the slicer preview
+PrusaLink serves (F2); the top and pick views stay a 404.
 
 **Not in the print statistics.** `/archives/stats` leaves an xTool laser's jobs out
 (`archives._not_a_laser_run`): they stay in the archive, but are no prints, hours or filament, and a
