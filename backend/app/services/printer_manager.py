@@ -1873,6 +1873,12 @@ def vt_trays_to_dicts(raw: object, resolve_slot_k: Callable) -> list[dict]:
     return vt_tray
 
 
+def _xtool_card_fields(raw_data) -> dict:
+    from backend.app.services.xtool_client import card_fields
+
+    return card_fields(raw_data)
+
+
 def printer_state_to_dict(
     state: PrinterState,
     printer_id: int | None = None,
@@ -1925,6 +1931,7 @@ def printer_state_to_dict(
         # too, so the card says so the moment the client gives up, not at the
         # next 30 s status poll.
         "pairing_required": raw_data.get("pairing_required") is True,
+        **_xtool_card_fields(raw_data),
         "state": state.state,
         "current_print": state.current_print,
         "subtask_name": state.subtask_name,

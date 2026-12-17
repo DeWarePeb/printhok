@@ -115,6 +115,35 @@ describe('PrintersPage - an xTool laser card', () => {
     expect(x1.getByRole('button', { name: /^print$/i })).toBeInTheDocument();
   });
 
+  it('reads like a laser: lasering, running time, its own hours, no plate', async () => {
+    const started = new Date(Date.now() - 7 * 60_000 - 5_000).toISOString();
+    server.use(
+      http.get('/api/v1/printers/', () => HttpResponse.json([bambu, laser])),
+      http.get('/api/v1/printers/:id/status', ({ params }) =>
+        HttpResponse.json(
+          params.id === '6'
+            ? { ...running, laser_job_started_at: started, laser_work_seconds: 9416 }
+            : { ...running, progress: 42 },
+        ),
+      ),
+    );
+
+    render(<PrintersPage />);
+
+    const m2 = await card(6);
+    const x1 = await card(1);
+    expect(await m2.findByText('Lasering')).toBeInTheDocument();
+    expect(m2.getByTestId('laser-elapsed')).toHaveTextContent('Running 7m');
+    expect(m2.getByTestId('laser-work-hours')).toHaveTextContent('2.6h');
+    expect(m2.queryByText('0%')).not.toBeInTheDocument();
+    expect(m2.queryByText('Plate in Use')).not.toBeInTheDocument();
+
+    // The 3D printer next to it keeps its own words and its progress.
+    expect(await x1.findByText('42%')).toBeInTheDocument();
+    expect(x1.getByText('Printing')).toBeInTheDocument();
+    expect(x1.queryByTestId('laser-elapsed')).not.toBeInTheDocument();
+  });
+
   it('says pairing is required when the laser refused its token', async () => {
     server.use(
       http.get('/api/v1/printers/', () => HttpResponse.json([laser])),

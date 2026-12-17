@@ -281,6 +281,12 @@ export default {
 
   // Printers page
   printers: {
+    // xTool laser card (G1): no progress, no plate, its own hours.
+    laserCard: {
+      running: 'Триває {{time}}',
+      workHours: 'Час роботи за лічильником лазера',
+      camera: 'Камера лазера',
+    },
     locations: {
       title: "Розташування принтерів",
       backToPrinters: "Назад до принтерів",
@@ -381,6 +387,7 @@ export default {
       available: "Доступний",
       idle: "Неактивний",
       printing: "Друк",
+      lasering: 'Лазерна обробка',
       paused: "Призупинено",
       offline: "Не в мережі",
       problem: "Проблема",

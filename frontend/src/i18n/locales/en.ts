@@ -275,6 +275,12 @@ export default {
 
   // Printers page
   printers: {
+    // xTool laser card (G1): no progress, no plate, its own hours.
+    laserCard: {
+      running: 'Running {{time}}',
+      workHours: 'Working time counted by the laser itself',
+      camera: 'Laser camera',
+    },
     // Printer Locations page (#2962). Counts are written as "label: N" so
     // they read correctly in every language without plural forms.
     locations: {
@@ -357,6 +363,7 @@ export default {
       available: 'Available',
       idle: 'Idle',
       printing: 'Printing',
+      lasering: 'Lasering',
       paused: 'Paused',
       offline: 'Offline',
       problem: 'Problem',

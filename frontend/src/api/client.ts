@@ -1001,6 +1001,10 @@ export interface PrinterStatus {
   // xTool laser (G1): it refused the stored token and the client stopped
   // asking; offline until it is paired again from the printer settings.
   pairing_required?: boolean;
+  // xTool laser: when the running job started (ISO, UTC) and the laser's own
+  // working-time counter in seconds; null for every other printer.
+  laser_job_started_at?: string | null;
+  laser_work_seconds?: number | null;
 }
 
 export type PandaBreathMode = 'auto mode' | 'power on' | 'filament drying';

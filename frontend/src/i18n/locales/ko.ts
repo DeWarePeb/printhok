@@ -269,6 +269,12 @@ export default {
     withdrawSuccess: '출금되었습니다',
   },
   printers: {
+    // xTool laser card (G1): no progress, no plate, its own hours.
+    laserCard: {
+      running: '{{time}} 경과',
+      workHours: '레이저가 직접 기록한 작업 시간',
+      camera: '레이저 카메라',
+    },
     locations: {
       title: '프린터 위치',
       backToPrinters: '프린터로 돌아가기',
@@ -363,6 +369,7 @@ export default {
       available: '사용 가능',
       idle: '대기 중',
       printing: '인쇄 중',
+      lasering: '레이저 작업 중',
       paused: '일시정지',
       offline: '오프라인',
       problem: '문제 발생',

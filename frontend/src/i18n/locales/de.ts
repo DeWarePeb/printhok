@@ -275,6 +275,12 @@ export default {
 
   // Printers page
   printers: {
+    // xTool laser card (G1): no progress, no plate, its own hours.
+    laserCard: {
+      running: 'Läuft seit {{time}}',
+      workHours: 'Arbeitszeit laut dem Laser selbst',
+      camera: 'Laserkamera',
+    },
     locations: {
       title: 'Druckerstandorte',
       backToPrinters: 'Zurück zu den Druckern',
@@ -375,6 +381,7 @@ export default {
       available: 'Verfügbar',
       idle: 'Bereit',
       printing: 'Druckt',
+      lasering: 'Lasert',
       paused: 'Pausiert',
       offline: 'Offline',
       problem: 'Problem',

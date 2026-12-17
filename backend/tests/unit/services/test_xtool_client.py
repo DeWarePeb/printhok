@@ -10,6 +10,7 @@ import pytest
 from backend.app.services import xtool_wsv2
 from backend.app.services.xtool_client import (
     XtoolClient,
+    card_fields,
     head_label,
     host_from_address,
     job_name,
@@ -332,6 +333,11 @@ async def test_against_the_fake_laser(device):
         assert await _until(lambda: rec.starts)
         assert len(rec.starts) == 1
         assert re.fullmatch(r"xTool M2 · 10 W · \d\d-\d\d \d\d:\d\d", rec.starts[0]["subtask_name"])
+        # The card's "running 7m" and hours (the laser reports no progress).
+        fields = card_fields(client.state.raw_data)
+        started = datetime.fromisoformat(fields["laser_job_started_at"])
+        assert abs((datetime.now(started.tzinfo) - started).total_seconds()) < 10
+        assert fields["laser_work_seconds"] == 9000
 
         assert await asyncio.to_thread(client.pause_print)
         assert device.controls == ["PAUSE"]
@@ -351,6 +357,7 @@ async def test_against_the_fake_laser(device):
         assert rec.completes[0]["status"] == "completed"
         # The device's own time for the job, not the wall clock.
         assert rec.completes[0]["actual_time_seconds"] == 321
+        assert await _until(lambda: card_fields(client.state.raw_data)["laser_job_started_at"] is None)
 
         # G2: a still from the overview camera, asked from a worker thread.
         assert await asyncio.to_thread(client.snapshot) == PICTURE
@@ -415,3 +422,31 @@ async def test_pair_xtool_blocked_explains_home_assistant(device):
     result = await pair_xtool("127.0.0.1", timeout=10, port=device.port)
     assert result["success"] is False
     assert "Home Assistant" in result["message"]
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        (
+            {"provider": "xtool", "job_started_at": "2026-12-17T11:18:01+00:00", "statistics": {"totalTime": "9416"}},
+            {"laser_job_started_at": "2026-12-17T11:18:01+00:00", "laser_work_seconds": 9416},
+        ),
+        ({"provider": "xtool", "statistics": {}}, {"laser_job_started_at": None, "laser_work_seconds": None}),
+        (
+            {"provider": "xtool", "statistics": {"totalTime": "-1"}},
+            {"laser_job_started_at": None, "laser_work_seconds": None},
+        ),
+        (
+            {"provider": "xtool", "statistics": "nonsense", "job_started_at": 5},
+            {"laser_job_started_at": None, "laser_work_seconds": None},
+        ),
+        # A Bambu or Klipper printer gets nothing, whatever its raw data holds.
+        (
+            {"statistics": {"totalTime": "9416"}, "job_started_at": "x"},
+            {"laser_job_started_at": None, "laser_work_seconds": None},
+        ),
+        (None, {"laser_job_started_at": None, "laser_work_seconds": None}),
+    ],
+)
+def test_card_fields(raw, expected):
+    assert card_fields(raw) == expected

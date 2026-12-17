@@ -1006,6 +1006,11 @@ class PrinterStatus(BaseModel):
     # asking (each try puts it in its pairing screen). It is offline until it is
     # paired again from the printer settings. False for every other printer.
     pairing_required: bool = False
+    # xTool laser: when the running job started (ISO, UTC) and the laser's own
+    # working-time counter in seconds. The laser reports no progress and its
+    # hours are its own, not Printhok's. None for every other printer.
+    laser_job_started_at: str | None = None
+    laser_work_seconds: int | None = None
     # AMS Filament Backup ("auto-switch" to a second spool when one runs out).
     # True = ON, False = OFF, None = unknown / unsupported (A1 family — protocol field
     # not yet identified). UI treats None as "status unavailable", not as a hard disable.

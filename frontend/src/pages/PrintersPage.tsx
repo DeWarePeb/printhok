@@ -204,6 +204,8 @@ import { ConfirmModal } from '../components/ConfirmModal';
 import { BulkPrinterToolbar, type PrinterState } from '../components/BulkPrinterToolbar';
 import { FileManagerModal } from '../components/FileManagerModal';
 import { KlipperConsoleModal } from '../components/KlipperConsoleModal';
+import { LaserCameraThumb, LaserElapsed } from '../components/LaserCard';
+import { formatLaserHours } from '../utils/laserHours';
 import { useEmbeddedCameras } from '../contexts/EmbeddedCameraContext';
 import { CameraWall } from '../components/CameraWall';
 import { DEFAULT_CAM_WALL_TILE_SIZE } from '../components/camWallTileSize';
@@ -2993,7 +2995,8 @@ function PrinterCard({
     // Connected-only because the pill's only render site sits inside the live-status
     // panel. For a powered-down printer the plate-clear button itself carries the
     // state — see the standalone slot below the status block (#2864).
-    if (!requirePlateClear || !status?.connected) return null;
+    // A laser has no print bed to clear (G1): its queue is xTool Studio's.
+    if (isLaser || !requirePlateClear || !status?.connected) return null;
     if (isPrintingOrPaused) {
       return {
         label: t('printers.plateStatus.inUse'),
@@ -4781,7 +4784,13 @@ function PrinterCard({
                       • {installedNozzleDiameters(status).join(' / ')}mm
                     </span>
                   )}
-                  {viewMode === 'expanded' && maintenanceInfo && maintenanceInfo.total_print_hours > 0 && (
+                  {viewMode === 'expanded' && isLaser && status?.laser_work_seconds != null && (
+                    <span className="ml-2 text-bambu-gray" title={t('printers.laserCard.workHours')} data-testid="laser-work-hours">
+                      <Clock className="w-[var(--pc-i3,0.75rem)] h-[var(--pc-i3,0.75rem)] inline-block mr-1" />
+                      {formatLaserHours(status.laser_work_seconds)}
+                    </span>
+                  )}
+                  {viewMode === 'expanded' && !isLaser && maintenanceInfo && maintenanceInfo.total_print_hours > 0 && (
                     <span className="ml-2 text-bambu-gray">
                       <Clock className="w-[var(--pc-i3,0.75rem)] h-[var(--pc-i3,0.75rem)] inline-block mr-1" />
                       {Math.round(maintenanceInfo.total_print_hours)}h
@@ -5342,21 +5351,40 @@ function PrinterCard({
                       </button>
                       )}
                       <div className="flex items-stretch gap-2">
-                        <CoverImage
-                          url={coverUrl}
-                          printName={printName || undefined}
-                          className="w-24 h-24 max-[520px]:w-20 max-[520px]:h-20"
-                        />
+                        {isLaser && isActivePrint ? (
+                          <LaserCameraThumb
+                            printerId={printer.id}
+                            className="w-24 h-24 max-[520px]:w-20 max-[520px]:h-20"
+                            fallback={
+                              <CoverImage
+                                url={null}
+                                printName={printName || undefined}
+                                className="w-24 h-24 max-[520px]:w-20 max-[520px]:h-20"
+                              />
+                            }
+                          />
+                        ) : (
+                          <CoverImage
+                            url={coverUrl}
+                            printName={printName || undefined}
+                            className="w-24 h-24 max-[520px]:w-20 max-[520px]:h-20"
+                          />
+                        )}
                         <div className="flex h-24 max-[520px]:h-20 min-w-0 flex-1 flex-col justify-between pt-1">
                           <div className="flex min-h-[18px] items-center gap-2 pr-8">
                             <p className={`min-w-0 truncate text-sm ${preheat ? 'text-orange-400' : 'text-bambu-gray'}`}>
-                              {preheat ? preheatStageLabel(preheat, t) : getStatusDisplay(status.state, status.stg_cur_name, t)}
+                              {preheat ? preheatStageLabel(preheat, t) : isLaser && status.state === 'RUNNING' ? t('printers.status.lasering') : getStatusDisplay(status.state, status.stg_cur_name, t)}
                             </p>
                             {plateStatusPill}
                           </div>
                           <p className={`min-h-[18px] truncate pr-8 text-sm ${printName ? 'text-white' : 'text-bambu-gray/70'}`}>
                             {printName || t('printers.noActiveJob', 'No active job')}
                           </p>
+                          {isLaser && isActivePrint ? (
+                          <div className="flex h-3 items-center text-[length:var(--pc-t11,11px)] leading-none text-white">
+                            <LaserElapsed startedAt={status.laser_job_started_at} />
+                          </div>
+                          ) : (
                           <div className="flex h-3 items-center gap-2 text-sm">
                             <div className="h-1.5 min-w-0 flex-1 rounded-full bg-bambu-dark-tertiary">
                               <div
@@ -5372,6 +5400,7 @@ function PrinterCard({
                               <span className={`w-9 shrink-0 pr-1 text-right text-[length:var(--pc-t11,11px)] leading-none ${isActivePrint || showRetainedPrint ? 'text-white' : 'text-bambu-gray'}`}>{isActivePrint || showRetainedPrint ? `${Math.round(progress)}%` : '---%'}</span>
                             )}
                           </div>
+                          )}
                           <div className="flex min-h-[16px] items-center gap-2 text-xs text-bambu-gray">
                             {preheat ? (
                               <>

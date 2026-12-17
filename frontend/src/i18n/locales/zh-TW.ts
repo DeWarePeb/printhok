@@ -275,6 +275,12 @@ export default {
 
   // Printers page
   printers: {
+    // xTool laser card (G1): no progress, no plate, its own hours.
+    laserCard: {
+      running: '已運行 {{time}}',
+      workHours: '雷射機自身記錄的工作時間',
+      camera: '雷射相機',
+    },
     locations: {
       title: '印表機位置',
       backToPrinters: '返回印表機',
@@ -375,6 +381,7 @@ export default {
       available: '可用',
       idle: '空閒',
       printing: '列印中',
+      lasering: '雷射加工中',
       paused: '已暫停',
       offline: '離線',
       problem: '故障',
