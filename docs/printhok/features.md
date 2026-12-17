@@ -945,6 +945,11 @@ rather than a refused grab on port 6000 (5198 on Frits in the log of 2026-12-17,
 tick, because a failed grab never starts the in-print bank's throttle). PrusaLink and xTool also take
 no timelapse baseline (`_records_no_timelapse`); Klipper keeps it for moonraker-timelapse.
 
+**Not in the print statistics.** `/archives/stats` leaves an xTool laser's jobs out
+(`archives._not_a_laser_run`): they stay in the archive, but are no prints, hours or filament, and a
+cancelled one no longer counts as a failed print in the failure rate the cockpit gives Filaquote. A
+run of a deleted printer (no id) still counts. The laser's plug keeps its own meters (2026-12-14).
+
 **Not verified.** Covered by tests against the fake M2 (the download over three windows, the same
 session id on both sockets, the MD5 refusal, the size cap) and route tests; not yet pointed at the
 laser. HA's ha-xtool takes the same three camera stills from this M2.

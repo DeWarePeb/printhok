@@ -1746,6 +1746,20 @@ async def export_stats(
     )
 
 
+def _not_a_laser_run():
+    """Leaves an xTool laser's jobs out of the print statistics.
+
+    A laser job uses no filament and is not a print: counted, it added prints
+    and hours, and a cancelled one counted as a *failed* print in the failure
+    rate the cockpit hands Filaquote (the M2's first jobs, 2026-12-17). Its
+    jobs stay in the archive and its plug keeps its own meters, as decided on
+    2026-12-14. A run whose printer is gone (no id) still counts: a bare
+    ``NOT IN`` would drop it too, because NULL is never "not in" anything.
+    """
+    laser_ids = select(Printer.id).where(Printer.provider == "xtool")
+    return or_(PrintLogEntry.printer_id.is_(None), PrintLogEntry.printer_id.not_in(laser_ids))
+
+
 @router.get("/stats", response_model=ArchiveStats)
 async def get_archive_stats(
     date_from: date | None = Query(None, description="Start date (inclusive), YYYY-MM-DD"),
@@ -1782,6 +1796,7 @@ async def get_archive_stats(
     # Only prints on printers the caller may see (#1727)
     if (clause := printer_scope.where(PrintLogEntry.printer_id)) is not None:
         base_conditions.append(clause)
+    base_conditions.append(_not_a_laser_run())
 
     # Total counts (one row per print event).
     total_result = await db.execute(select(func.count(PrintLogEntry.id)).where(*base_conditions))
