@@ -872,11 +872,12 @@ envelope, the parity handshake with button pairing, the heartbeat. `services/xto
 it on its own thread and event loop with the `BambuMQTTClient` surface. The card shows idle,
 running, paused, finished and error (framing is not a job); a job start makes a fallback archive
 named after the machine, the laser head's power when the head reports one, and the local start
-time, e.g. `xTool M2 · 10 W · 17-12 14:32` (the laser reports no file name). The task id goes out
-as the job's `subtask_id`, so after a restart the end finds the archive's open run by id, not by a
-name whose time would differ. `laser-head/info` is read on connect and on its push when a head is
-swapped; its reply is logged and kept in `raw_data.laser_head`, because its shape is documented
-nowhere but as `{type, power, …}`. The end completes the archive, a cancel counts
+time, e.g. `xTool M2 · 20 W blue · 17-12 14:32` (the laser reports no file name). The task id goes
+out as the job's `subtask_id`, so after a restart the end finds the archive's open run by id, not by
+a name whose time would differ. `laser-head/info` is read on connect and on its push when a head is
+swapped; the M2 (firmware 40.141.015) answers it without a `power` but with
+`type: "LASER_BLUE_20W"` (`typeId` 21), and the power and source are read from that. The reply is
+logged and kept in `raw_data.laser_head`. The end completes the archive, a cancel counts
 as **aborted** and an error as failed, with the laser's own time for the job when its statistics
 give one. Pause, resume and cancel work. Lid and alarm are in the raw data.
 
@@ -923,7 +924,11 @@ asks the `far` camera, shares a still for three seconds so the card and the cam 
 one capture, and runs one capture at a time per laser. `/camera/snapshot` returns it;
 `/camera/stream` repeats it as MJPEG with a fresh capture every five seconds and keeps the last good
 one when a capture fails. Not connected, or someone pairing (a request then would end the pairing,
-ha-xtool#101): 404 with the reason. An external camera still wins.
+ha-xtool#101): 404 with the reason. An external camera still wins. The notification snapshot at
+a job's start and the finish photo take the same still (`main._capture_snapshot_frame`,
+`_save_xtool_finish_photo`) instead of dialling the Bambu chamber camera on port 6000, and the
+post-print SD-card clean-up over FTP is skipped for a laser: the first real jobs on 2026-12-17 spent
+twelve seconds and three warnings each on it.
 
 **Not verified.** Covered by tests against the fake M2 (the download over three windows, the same
 session id on both sockets, the MD5 refusal, the size cap) and route tests; not yet pointed at the

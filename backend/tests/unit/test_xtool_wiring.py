@@ -282,3 +282,96 @@ def test_the_firmware_row_is_the_installed_version_only():
     assert info.model == "xTool"
     assert info.current_version == "40.141.015"
     assert info.update_available is False
+
+
+# ---------------------------------------------------- photos and clean-up
+
+
+def _laser():
+    return SimpleNamespace(
+        id=6,
+        name="M2",
+        provider="xtool",
+        model="xTool M2",
+        ip_address="192.168.2.42",
+        access_code="-",
+        external_camera_enabled=False,
+        external_camera_url=None,
+        camera_rotation=0,
+    )
+
+
+_JPEG = b"\xff\xd8\xff\xe0 the bed after the job"
+
+
+def _session_returning(*results):
+    db = AsyncMock()
+    db.execute = AsyncMock(side_effect=[MagicMock(scalar_one_or_none=MagicMock(return_value=r)) for r in results])
+    ctx = AsyncMock()
+    ctx.__aenter__ = AsyncMock(return_value=db)
+    ctx.__aexit__ = AsyncMock(return_value=False)
+    return MagicMock(return_value=ctx)
+
+
+async def test_the_finish_photo_of_a_laser_is_its_camera_still(tmp_path):
+    from backend.app import main
+    from backend.app.services import xtool_camera
+
+    with patch.object(xtool_camera, "snapshot", new=AsyncMock(return_value=_JPEG)) as snap:
+        name = await main._save_xtool_finish_photo(6, _laser(), tmp_path, main.logging.getLogger("test"))
+    snap.assert_awaited_once_with(6)
+    assert name and name.startswith("finish_") and name.endswith(".jpg")
+    assert (tmp_path / "photos" / name).read_bytes() == _JPEG
+
+
+async def test_no_finish_photo_when_the_laser_camera_fails(tmp_path):
+    from backend.app import main
+    from backend.app.services import xtool_camera
+
+    failing = AsyncMock(side_effect=xtool_camera.NoXtoolImage("the laser is not connected"))
+    with patch.object(xtool_camera, "snapshot", new=failing):
+        assert await main._save_xtool_finish_photo(6, _laser(), tmp_path, main.logging.getLogger("test")) is None
+    assert not (tmp_path / "photos").exists() or not any((tmp_path / "photos").iterdir())
+
+
+async def test_a_laser_snapshot_never_dials_the_chamber_camera():
+    from backend.app import main
+    from backend.app.services import xtool_camera
+
+    chamber = AsyncMock(return_value=b"\xff\xd8 chamber")
+    with (
+        patch("backend.app.api.routes.settings.get_setting", new=AsyncMock(return_value=None)),
+        patch("backend.app.main.async_session", _session_returning()),
+        patch.object(xtool_camera, "snapshot", new=AsyncMock(return_value=_JPEG)),
+        patch("backend.app.services.camera.capture_camera_frame_bytes", new=chamber),
+    ):
+        frame = await main._capture_snapshot_frame(6, _laser(), main.logging.getLogger("test"))
+    assert frame == _JPEG
+    chamber.assert_not_awaited()
+
+
+async def test_a_laser_with_its_camera_off_gives_no_snapshot_and_no_chamber_attempt():
+    from backend.app import main
+    from backend.app.services import xtool_camera
+
+    chamber = AsyncMock(return_value=b"\xff\xd8 chamber")
+    with (
+        patch("backend.app.api.routes.settings.get_setting", new=AsyncMock(return_value=None)),
+        patch("backend.app.main.async_session", _session_returning()),
+        patch.object(xtool_camera, "snapshot", new=AsyncMock(side_effect=xtool_camera.NoXtoolImage("off"))),
+        patch("backend.app.services.camera.capture_camera_frame_bytes", new=chamber),
+    ):
+        assert await main._capture_snapshot_frame(6, _laser(), main.logging.getLogger("test")) is None
+    chamber.assert_not_awaited()
+
+
+async def test_no_sd_card_clean_up_on_a_laser():
+    from backend.app import main
+
+    delete = AsyncMock()
+    with (
+        patch("backend.app.main.async_session", _session_returning(_laser(), "xTool M2 · 17-12 10:42.3mf")),
+        patch("backend.app.services.bambu_ftp.delete_file_async", delete),
+    ):
+        await main._cleanup_sd_card_after_print(6, "xTool M2 · 17-12 10:42", 366, main.logging.getLogger("test"))
+    delete.assert_not_awaited()
