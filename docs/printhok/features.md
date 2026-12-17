@@ -871,7 +871,12 @@ what was built.
 envelope, the parity handshake with button pairing, the heartbeat. `services/xtool_client.py` runs
 it on its own thread and event loop with the `BambuMQTTClient` surface. The card shows idle,
 running, paused, finished and error (framing is not a job); a job start makes a fallback archive
-named `xTool job <task id>` (the laser reports no file name), the end completes it, a cancel counts
+named after the machine, the laser head's power when the head reports one, and the local start
+time, e.g. `xTool M2 · 10 W · 17-12 14:32` (the laser reports no file name). The task id goes out
+as the job's `subtask_id`, so after a restart the end finds the archive's open run by id, not by a
+name whose time would differ. `laser-head/info` is read on connect and on its push when a head is
+swapped; its reply is logged and kept in `raw_data.laser_head`, because its shape is documented
+nowhere but as `{type, power, …}`. The end completes the archive, a cancel counts
 as **aborted** and an error as failed, with the laser's own time for the job when its statistics
 give one. Pause, resume and cancel work. Lid and alarm are in the raw data.
 
