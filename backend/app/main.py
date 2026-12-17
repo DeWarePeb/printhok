@@ -4934,6 +4934,10 @@ async def _capture_snapshot_frame(printer_id: int, printer, logger) -> bytes | N
             logger.info("[SNAPSHOT] Laser camera frame: %s bytes", len(frame_data))
             return _apply_camera_rotation(frame_data, printer, logger) if len(frame_data) <= 2_500_000 else None
 
+        if not _has_bambu_camera(printer):
+            # No external camera and no Bambu camera: no picture, without a try.
+            return None
+
         # Fresh capture from printer camera
         logger.info("[SNAPSHOT] Capturing fresh frame for printer %s", printer_id)
         from backend.app.services.camera import capture_camera_frame_bytes
@@ -4955,6 +4959,28 @@ def _is_xtool_printer(printer) -> bool:
     from backend.app.services import xtool_camera
 
     return xtool_camera.is_xtool(printer)
+
+
+def _has_bambu_camera(printer) -> bool:
+    """Whether *printer* has the Bambu camera (chamber image on port 6000, or RTSP).
+
+    Only a Bambu printer does. A PrusaLink, Klipper or xTool printer answers
+    neither, so a grab there is a refused connection: on Frits (PrusaLink)
+    the in-print frame bank made 5198 of them, one per progress tick, because
+    a failed grab never starts the bank's throttle. Their pictures come from
+    an external camera, or the laser's own camera, before this is asked.
+    """
+    provider = getattr(printer, "provider", None)
+    return not (isinstance(provider, str) and provider not in ("", "bambu"))
+
+
+# Providers that record no timelapse and have no card to look for one on.
+# Klipper is not one: moonraker-timelapse has its own listing (C4).
+_NO_TIMELAPSE_PROVIDERS = ("prusalink", "xtool")
+
+
+def _records_no_timelapse(printer) -> bool:
+    return getattr(printer, "provider", None) in _NO_TIMELAPSE_PROVIDERS
 
 
 async def _save_xtool_finish_photo(printer_id: int, printer, archive_dir: Path, logger) -> str | None:
@@ -8089,7 +8115,8 @@ async def _read_timelapse_card(printer) -> tuple[dict[str, int], bool]:
 
     ip_address = getattr(printer, "ip_address", None)
     printer_id = getattr(printer, "id", None)
-    if not ip_address:
+    if not ip_address or _records_no_timelapse(printer):
+        # Read, and empty: there is no card, so nothing to re-read during the print.
         return {}, True
     # No card in the slot: nothing to read, and nothing a video could land on.
     if printer_id is not None and not external_storage_present(printer_manager.get_status(printer_id)):
@@ -8134,7 +8161,7 @@ async def _list_timelapse_videos(printer) -> tuple[list[dict], str | None]:
     # — is transport-agnostic and stays exactly as it is.
     if klipper_timelapse.is_klipper(printer):
         return await klipper_timelapse.list_videos(printer), "timelapse"
-    if getattr(printer, "provider", "bambu") in ("prusalink", "xtool"):
+    if _records_no_timelapse(printer):
         # PrusaLink records no timelapse and serves no FTPS to look for one on;
         # nor does an xTool laser.
         return [], "timelapse"
@@ -8195,6 +8222,9 @@ async def _capture_timelapse_baseline_at_start(
     (#2704). Only baselines taken at print start are persisted — one taken at
     completion already contains the new video and would poison a later scan.
     """
+    if _records_no_timelapse(printer):
+        # PrusaLink and xTool record none: no card to list, nothing to diff.
+        return
     names: set[str] | None = None
     unread = False
     _timelapse_baselines_unread.discard(printer_id)
@@ -10190,7 +10220,7 @@ async def on_finish_photo_moment(printer_id: int, data: dict):
                         "[FINISH-PHOTO-MOMENT] captured external-camera frame (%d bytes)",
                         len(frame_bytes),
                     )
-            elif frame_bytes is None:
+            elif frame_bytes is None and _has_bambu_camera(printer):
                 from backend.app.api.routes.camera import wait_for_live_frame
 
                 # While a live view starts, its first frame rather than a second
@@ -10223,7 +10253,7 @@ async def on_finish_photo_moment(printer_id: int, data: dict):
             if not frame_already_rotated:
                 frame_bytes = _apply_camera_rotation(frame_bytes, printer, logger)
             _stage22_finish_frames[printer_id] = frame_bytes
-        else:
+        elif _has_bambu_camera(printer):
             logger.warning(
                 "[FINISH-PHOTO-MOMENT] no frame captured for printer %s — post-completion fallback will retry",
                 printer_id,
@@ -12110,6 +12140,8 @@ async def _close_out_print(printer_id: int, data: dict):
                             logger.info("[PHOTO-BG] Saved buffered frame: %s", photo_filename)
                         elif _is_xtool_printer(printer):
                             photo_filename = await _save_xtool_finish_photo(printer_id, printer, archive_dir, logger)
+                        elif not _has_bambu_camera(printer):
+                            logger.info("[PHOTO-BG] Printer %s has no camera for a finish photo", printer_id)
                         else:
                             # No active stream - capture new frame
                             from backend.app.services.camera import capture_finish_photo

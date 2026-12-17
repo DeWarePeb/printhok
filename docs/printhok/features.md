@@ -939,6 +939,11 @@ a job's start and the finish photo take the same still (`main._capture_snapshot_
 `_save_xtool_finish_photo`) instead of dialling the Bambu chamber camera on port 6000, and the
 post-print SD-card clean-up over FTP is skipped for a laser: the first real jobs on 2026-12-17 spent
 twelve seconds and three warnings each on it.
+The same holds for every printer that is not Bambu (`main._has_bambu_camera`): without an external
+camera, a PrusaLink or Klipper printer gets no notification snapshot, in-print frame or finish photo
+rather than a refused grab on port 6000 (5198 on Frits in the log of 2026-12-17, one per progress
+tick, because a failed grab never starts the in-print bank's throttle). PrusaLink and xTool also take
+no timelapse baseline (`_records_no_timelapse`); Klipper keeps it for moonraker-timelapse.
 
 **Not verified.** Covered by tests against the fake M2 (the download over three windows, the same
 session id on both sockets, the MD5 refusal, the size cap) and route tests; not yet pointed at the
