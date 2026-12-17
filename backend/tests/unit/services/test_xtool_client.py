@@ -1,15 +1,26 @@
 """XtoolClient: mode mapping, the job lifecycle, pairing etiquette, commands, and the fake M2 end to end."""
 
 import asyncio
+import re
 import time
+from datetime import datetime
 
 import pytest
 
 from backend.app.services import xtool_wsv2
-from backend.app.services.xtool_client import XtoolClient, host_from_address, job_name, map_mode, pair_xtool
+from backend.app.services.xtool_client import (
+    XtoolClient,
+    head_label,
+    host_from_address,
+    job_name,
+    map_mode,
+    pair_xtool,
+)
 from backend.tests.unit.services.fake_xtool import TOKEN, FakeXtool, process_notice, state_report
 
 TASK = "c0ffee00-1234"
+# The machine, maybe the head's power, then the local start time.
+NAME = re.compile(r"xTool( · [\d.]+ W)? · \d\d-\d\d \d\d:\d\d")
 
 # -------------------------------------------------------------------- pure
 
@@ -54,8 +65,28 @@ def test_host_from_address(address, host):
 
 
 def test_job_name():
-    assert job_name("c0ffee00-1234-5678") == "xTool job c0ffee00"
-    assert job_name(None) == "xTool job"
+    started = datetime(2026, 12, 17, 14, 32)
+    assert job_name(started, "xTool M2", "10 W") == "xTool M2 · 10 W · 17-12 14:32"
+    assert job_name(started, "xTool M2") == "xTool M2 · 17-12 14:32"
+    assert job_name(started) == "xTool · 17-12 14:32"
+
+
+@pytest.mark.parametrize(
+    ("info", "label"),
+    [
+        ({"type": "LASER", "power": 10}, "10 W"),
+        ({"power": "20"}, "20 W"),
+        ({"power": 2.5}, "2.5 W"),
+        ({"power": 0}, None),
+        ({"power": "10W"}, None),
+        ({"power": True}, None),
+        ({"type": "INKJET"}, None),
+        (None, None),
+        ([10], None),
+    ],
+)
+def test_head_label(info, label):
+    assert head_label(info) == label
 
 
 def test_address_is_required():
@@ -97,7 +128,8 @@ async def test_a_job_from_start_to_finish():
     client._on_push(process_notice("start", TASK))
     client._on_push(state_report("WorkPlay", TASK))
     assert client.state.state == "RUNNING"
-    assert [s["subtask_name"] for s in rec.starts] == ["xTool job c0ffee00"]
+    assert len(rec.starts) == 1 and NAME.fullmatch(rec.starts[0]["subtask_name"])
+    assert rec.starts[0]["raw_data"]["subtask_id"] == TASK
     client._on_push(process_notice("pause", TASK))
     client._on_push(state_report("WorkPause", TASK))
     assert client.state.state == "PAUSE"
@@ -110,8 +142,38 @@ async def test_a_job_from_start_to_finish():
     assert [c["status"] for c in rec.completes] == ["completed"]
     assert rec.completes[0]["actual_time_seconds"] >= 1
     assert rec.progress[0] == 0 and rec.progress[-1] == 100
+    # One name from start to end, and the task id to find the run by after a restart.
+    assert rec.completes[0]["subtask_name"] == rec.starts[0]["subtask_name"]
+    assert rec.completes[0]["subtask_id"] == TASK
     assert client.state.state == "IDLE"
     assert client.state.subtask_name is None
+
+
+async def test_the_next_job_gets_its_own_name_and_the_heads_power(monkeypatch):
+    stamps = iter([datetime(2026, 12, 17, 9, 5), datetime(2026, 12, 17, 9, 40)])
+
+    class _Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):  # noqa: ARG003
+            return next(stamps)
+
+    monkeypatch.setattr("backend.app.services.xtool_client.datetime", _Clock)
+    rec = Recorder()
+    client = rec.client()
+    client._on_push(state_report("Idle"))
+    client._on_push(state_report("WorkPlay", TASK))
+    client._on_push(state_report("WorkDone", TASK))
+    client._on_push(state_report("Idle"))
+    # Someone swaps the head; the laser pushes its info.
+    client._on_push({"type": "request", "method": "REPORT", "data": {"/v1/project/laser-head/info": {"power": 20}}})
+    assert client.state.raw_data["laser_head"] == {"power": 20}
+    client._on_push(state_report("WorkPlay", "beef0000-5678"))
+    client._on_push(state_report("WorkCancel", "beef0000-5678"))
+    client._on_push(state_report("Idle"))
+    await _settle()
+    assert [s["subtask_name"] for s in rec.starts] == ["xTool · 17-12 09:05", "xTool · 20 W · 17-12 09:40"]
+    assert [c["subtask_name"] for c in rec.completes] == ["xTool · 17-12 09:05", "xTool · 20 W · 17-12 09:40"]
+    assert [c["subtask_id"] for c in rec.completes] == [TASK, "beef0000-5678"]
 
 
 async def test_a_cancelled_job_is_aborted_not_failed():
@@ -235,6 +297,7 @@ async def test_against_the_fake_laser(device):
         TOKEN,
         port=device.port,
         serial_number="XTOOL-TEST",
+        model="xTool M2",
         on_print_start=rec.starts.append,
         on_print_complete=rec.completes.append,
         poll_interval=0.1,
@@ -244,6 +307,7 @@ async def test_against_the_fake_laser(device):
         assert await _until(lambda: client.state.connected and client.state.state == "IDLE")
         assert client.state.firmware_version == "40.141.015"
         assert client.device_serial == "MLMK-TEST"
+        assert client.state.raw_data["laser_head"] == {"type": "LASER", "power": 10}
 
         device.mode, device.task_id = "WorkPlay", TASK
         await device.push(process_notice("start", TASK))
@@ -252,6 +316,7 @@ async def test_against_the_fake_laser(device):
         # own thread: wait for the callback, not only the state.
         assert await _until(lambda: rec.starts)
         assert len(rec.starts) == 1
+        assert re.fullmatch(r"xTool M2 · 10 W · \d\d-\d\d \d\d:\d\d", rec.starts[0]["subtask_name"])
 
         assert await asyncio.to_thread(client.pause_print)
         assert device.controls == ["PAUSE"]

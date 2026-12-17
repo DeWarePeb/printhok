@@ -114,6 +114,8 @@ class FakeXtool:
             data = {"singleTime": self.single_time, "totalTime": "9000", "standbyTime": "100", "count": "4"}
         elif url == "/v1/platform/device/machine-info":
             data = {"sn": "MLMK-TEST", "deviceName": "xTool M2", "firmware": {"package_version": "40.141.015"}}
+        elif url == "/v1/project/laser-head/info":
+            data = {"type": "LASER", "power": 10}
         elif url == "/v1/project/device/control":
             action = (req.get("params") or {}).get("action")
             if action in self.refuse_actions:

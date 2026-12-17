@@ -20,8 +20,11 @@ The *watching* half only:
 
 A laser has no nozzle, bed, filament or layers: temperatures stay empty and
 there is no spool slot. The device reports no file name and no progress while
-a job runs, so a job is named after its task id and its progress stays 0
-until it finishes. Sending jobs (``.xf`` projects from xTool Studio) and the
+a job runs, so a job is named after the machine, its laser head's power when
+the head reports one, and the local time it started (``xTool M2 · 10 W ·
+17-12 14:32``); its progress stays 0 until it finishes. The task id goes out
+as the job's ``subtask_id``, so after a restart the archive is found again by
+id, not by a name whose time would then differ. Sending jobs (``.xf`` projects from xTool Studio) and the
 cameras are not here; ``start_print`` and ``upload_file`` return ``False`` and
 the scheduler refuses the printer before it gets that far.
 
@@ -65,6 +68,8 @@ PATH_ALARM = "/v1/platform/device/alarm"
 PATH_MACHINE_INFO = "/v1/platform/device/machine-info"
 PATH_STATISTICS = "/v1/project/process/statistics"
 PATH_LID = "/v1/project/peripheral/lid"
+# Asked on connect; the device also pushes it when a head is swapped.
+PATH_LASER_HEAD = "/v1/project/laser-head/info"
 PATH_CONTROL = "/v1/project/device/control"
 
 # The M2's modes (Studio's JS002 bundle) and the older P_* names some
@@ -138,9 +143,29 @@ def _to_int(value: Any) -> int | None:
         return None
 
 
-def job_name(task_id: str | None) -> str:
-    """The device reports no file name; the task id is what tells jobs apart."""
-    return f"xTool job {task_id[:8]}" if task_id else "xTool job"
+def head_label(info: Any) -> str | None:
+    """``10 W`` from the laser head's info, or None when it names no power.
+
+    Studio documents the reply only as ``{type, power, ...}``; the raw reply is
+    logged on connect and kept in ``raw_data`` so the real shape can be read.
+    """
+    power = _as_dict(info).get("power")
+    if isinstance(power, bool) or not isinstance(power, (int, float, str)):
+        return None
+    try:
+        watts = float(power)
+    except ValueError:
+        return None
+    return f"{watts:g} W" if watts > 0 else None
+
+
+def job_name(started: datetime, machine: str | None = None, head: str | None = None) -> str:
+    """The device reports no file name: what ran, on what, and when it started."""
+    parts = [machine or "xTool"]
+    if head:
+        parts.append(head)
+    parts.append(started.strftime("%d-%m %H:%M"))
+    return " · ".join(parts)
 
 
 class XtoolClient:
@@ -218,6 +243,9 @@ class XtoolClient:
         self._statistics: dict[str, Any] = {}
         self._last_job_seconds: int | None = None
         self._last_job_seconds_at_start: int | None = None
+        self._laser_head: Any = None
+        self._head: str | None = None
+        self._job_name: str | None = None
 
     # ---------------------------------------------------------- lifecycle
 
@@ -310,8 +338,20 @@ class XtoolClient:
             info = _as_dict(await conn.request(PATH_MACHINE_INFO, "GET"))
         except (TimeoutError, XtoolRequestError) as exc:
             logger.debug("[%s] machine-info failed: %s", self.serial_number, exc)
+        else:
+            self._apply_machine_info(info)
+        try:
+            head = await conn.request(PATH_LASER_HEAD, "GET")
+        except (TimeoutError, XtoolRequestError) as exc:
+            logger.debug("[%s] laser-head/info failed: %s", self.serial_number, exc)
             return
-        self._apply_machine_info(info)
+        # INFO on purpose: the reply's shape is not documented anywhere yet.
+        logger.info("[%s] laser head: %s", self.serial_number, head)
+        self._apply_laser_head(head)
+
+    def _apply_laser_head(self, info: Any) -> None:
+        self._laser_head = info
+        self._head = head_label(info)
 
     def _apply_machine_info(self, info: dict[str, Any]) -> None:
         firmware = info.get("firmware")
@@ -403,6 +443,10 @@ class XtoolClient:
             self._publish()
         elif url == PATH_MACHINE_INFO:
             self._apply_machine_info(_as_dict(payload))
+        elif url == PATH_LASER_HEAD:
+            logger.info("[%s] laser head changed: %s", self.serial_number, payload)
+            self._apply_laser_head(payload)
+            self._publish()
 
     def _on_process(self, content: dict[str, Any]) -> None:
         """A job event: start, ready, pause, resume, cancel or finish."""
@@ -455,15 +499,21 @@ class XtoolClient:
         self.last_connect_error = None
         self._last_message_time = time.monotonic()
         self._report_messages_since_connect += 1
-        name = job_name(self._task_id)
+        if new_state in _ACTIVE and previous not in _ACTIVE:
+            # A job starts, or the first sample shows one already running.
+            self._job_name = None
         if new_state in _ACTIVE or new_state == "FINISH":
-            self.state.gcode_file = name
-            self.state.subtask_name = name
-            self.state.current_print = name
+            if self._job_name is None:
+                # Named once, when first seen: a pause or a finish keeps the name.
+                self._job_name = job_name(datetime.now().astimezone(), self.model, self._head)
+            self.state.gcode_file = self._job_name
+            self.state.subtask_name = self._job_name
+            self.state.current_print = self._job_name
         elif new_state == "IDLE" and previous not in _ACTIVE:
             self.state.gcode_file = None
             self.state.subtask_name = None
             self.state.current_print = None
+            self._job_name = None
         self.state.progress = 100.0 if new_state == "FINISH" else 0.0
         self.state.remaining_time = 0
         self.state.layer_num = 0
@@ -490,6 +540,9 @@ class XtoolClient:
             "provider": PROVIDER,
             "xtool_mode": self._mode,
             "xtool_task_id": self._task_id,
+            # The job id the archive matches on across a restart (main.on_print_start).
+            "subtask_id": self._task_id,
+            "laser_head": self._laser_head,
             "lid_open": self._lid_open,
             "alarm": self._alarm,
             "statistics": dict(self._statistics),
@@ -502,6 +555,8 @@ class XtoolClient:
 
     def _payload(self) -> dict[str, Any]:
         return {
+            # What main.on_print_complete finds the job's open run by after a restart.
+            "subtask_id": self._task_id,
             "filename": self.state.gcode_file,
             "subtask_name": self.state.subtask_name,
             "remaining_time": None,
