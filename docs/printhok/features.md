@@ -795,6 +795,13 @@ back over HTTP so the archive has print time and filament, which is what the cos
 and the spool booking are computed from. One external spool slot, as on a Klipper printer
 without an MMU.
 
+**A print that starts during its upload.** PrusaLink answers 404 for a file that is still being
+uploaded, and a Core One starts printing before the upload is done. The archive asks again, with
+growing pauses over about half an hour; before 2026-12-17 it asked once, and nine archives stayed
+empty. The slicer's preview is stored as the archive's thumbnail, and the filament is priced on
+archiving as a Bambu print's is (`estimate_filament_cost`), for Klipper too: until then every run
+without an assigned spool was booked at no cost at all. A restart of Printhok during the wait loses it.
+
 **Binary G-code.** A Core One is fed `.bgcode` unless the slicer is told otherwise, and the
 values `gcode_metadata` reads from `;` comments are in metadata blocks there instead.
 `services/bgcode_metadata.py` walks those blocks — they all precede the first G-code block,

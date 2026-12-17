@@ -21,6 +21,7 @@ from sqlalchemy import select
 from backend.app.core.config import settings
 from backend.app.core.database import async_session
 from backend.app.models.archive import PrintArchive
+from backend.app.services.archive import estimate_filament_cost
 from backend.app.services.gcode_metadata import parse_gcode_metadata
 from backend.app.services.moonraker_client import MoonrakerClient
 
@@ -76,6 +77,9 @@ async def attach_gcode_to_archive(printer_manager, printer_id: int, archive_id: 
             archive.filament_type = meta["filament_type"]
         if meta.get("filament_color") and not archive.filament_color:
             archive.filament_color = meta["filament_color"]
+        if archive.cost is None:
+            # As a Bambu print gets on archiving; a spool's own price replaces it.
+            archive.cost = await estimate_filament_cost(db, archive.filament_used_grams, archive.filament_type)
         extra = dict(archive.extra_data or {})
         extra.pop("no_3mf_available", None)
         extra.pop("no_3mf_reason", None)

@@ -18,6 +18,7 @@ def _archive():
     a.filament_used_grams = None
     a.filament_type = None
     a.filament_color = None
+    a.cost = None
     a.extra_data = {"no_3mf_available": True, "no_3mf_reason": "klipper"}
     return a
 
@@ -42,6 +43,7 @@ async def test_attach_downloads_stores_and_fills_metadata(tmp_path, monkeypatch)
     archive = _archive()
     factory, db = _session_factory(archive)
     monkeypatch.setattr(klipper_archive, "async_session", factory)
+    monkeypatch.setattr(klipper_archive, "estimate_filament_cost", AsyncMock(return_value=0.1))
 
     client = MoonrakerClient("http://voron.test")
     client.download_file = lambda name: GCODE  # type: ignore[method-assign]
@@ -57,6 +59,7 @@ async def test_attach_downloads_stores_and_fills_metadata(tmp_path, monkeypatch)
     assert archive.print_time_seconds == 3600
     assert archive.filament_used_grams == 4.2
     assert archive.filament_type == "ABS"
+    assert archive.cost == 0.1
     assert "no_3mf_available" not in archive.extra_data
     assert archive.extra_data["klipper_gcode_fetched"] is True
     db.commit.assert_awaited()
