@@ -133,6 +133,7 @@ from backend.app.services.printer_media import (
     remove_printer_files_zip,
     start_printer_files_job,
 )
+from backend.app.services.prusalink_camera import lacks_ftps
 from backend.app.services.prusalink_client import probe_prusalink
 from backend.app.services.slicer_filament_resolver import _ORCA_PROFILE_ID, lookup_orca_filament_id
 from backend.app.services.slot_nozzle import resolve_slot_nozzle
@@ -1437,6 +1438,30 @@ _cover_404_cache: dict[int, set[tuple[str, str]]] = {}
 _cover_inflight: dict[tuple[int, str, str], asyncio.Future] = {}
 
 
+def _cover_response(image_data: bytes) -> Response:
+    """A cover out of a 3MF is a PNG; a PrusaLink preview comes as a JPEG."""
+    media_type = "image/jpeg" if image_data.startswith(b"\xff\xd8") else "image/png"
+    return Response(content=image_data, media_type=media_type)
+
+
+async def _cover_without_ftps(printer: Printer, printer_id: int, subtask_name: str, view: str | None) -> bytes:
+    """The cover of a print on a printer that has no FTPS, when no 3MF is on disk.
+
+    A Prusa serves the slicer's preview over PrusaLink. That is one picture, so
+    the top and pick views have none. Neither cover cache is filled: the
+    preview has its own, keyed by the job's file, and a miss costs no FTPS and
+    clears by itself once the job's details are in.
+    """
+    from backend.app.services import prusalink_camera
+
+    if prusalink_camera.is_prusalink(printer) and view is None:
+        try:
+            return await prusalink_camera.snapshot(printer_id)
+        except Exception as e:  # noqa: BLE001 - no picture is no reason for a 500
+            logger.info("No PrusaLink preview for printer %s: %s", printer_id, e)
+    raise HTTPException(404, f"No cover available for '{subtask_name}'")
+
+
 def clear_cover_cache(printer_id: int) -> None:
     """Clear cached cover images for a printer. Call on print start to avoid stale thumbnails."""
     _cover_cache.pop(printer_id, None)
@@ -1576,7 +1601,7 @@ async def get_printer_cover(
             cache_key,
             archive_path=await _running_print_archive_file(printer_id, state),
         )
-        return Response(content=image_data, media_type="image/png")
+        return _cover_response(image_data)
     finally:
         if not fut.done():
             fut.set_result(None)
@@ -1683,6 +1708,9 @@ async def _produce_cover_image(
             temp_path = archive_path
             downloaded = True
             using_cached = True
+
+    if not downloaded and lacks_ftps(printer):
+        return await _cover_without_ftps(printer, printer_id, subtask_name, view)
 
     if not downloaded:
         # The cover lives inside the 3MF, so it is only reachable if the 3MF is.

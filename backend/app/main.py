@@ -181,6 +181,7 @@ from backend.app.services.printer_manager import (
     printer_tray_layout,
     resolve_plate_id,
 )
+from backend.app.services.prusalink_camera import lacks_ftps
 from backend.app.services.slot_kprofile import find_slot_kprofile_for_extruder
 from backend.app.services.slot_nozzle import (
     nozzle_diameter_for_extruder,
@@ -4970,8 +4971,7 @@ def _has_bambu_camera(printer) -> bool:
     a failed grab never starts the bank's throttle. Their pictures come from
     an external camera, or the laser's own camera, before this is asked.
     """
-    provider = getattr(printer, "provider", None)
-    return not (isinstance(provider, str) and provider not in ("", "bambu"))
+    return not lacks_ftps(printer)
 
 
 # Providers that record no timelapse and have no card to look for one on.
@@ -10566,10 +10566,10 @@ async def _cleanup_sd_card_after_print(
                     archive_row = await db.execute(select(PrintArchive.filename).where(PrintArchive.id == archive_id))
                     archive_filename = archive_row.scalar_one_or_none()
 
-            if printer and _is_xtool_printer(printer):
-                # Nothing was uploaded to a laser (its jobs come from xTool
-                # Studio) and it has no FTP to delete over: the attempts only
-                # cost twelve seconds and three warnings per job.
+            if printer and lacks_ftps(printer):
+                # Only a Bambu printer has a card to delete from over FTPS. On
+                # a laser and on Frits (PrusaLink) the nine refused attempts
+                # only cost twelve seconds and three warnings per job.
                 return
             if printer:
                 from backend.app.services.bambu_ftp import DeleteResult, delete_file_async
