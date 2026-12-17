@@ -36,7 +36,7 @@ from backend.app.core.permissions import Permission
 from backend.app.models.api_key import APIKey
 from backend.app.models.printer import Printer
 from backend.app.models.user import User
-from backend.app.services import prusalink_camera
+from backend.app.services import prusalink_camera, xtool_camera
 from backend.app.services.camera import (
     capture_camera_frame,
     close_tls_proxy,
@@ -1458,6 +1458,19 @@ async def camera_stream(
             media_type="multipart/x-mixed-replace; boundary=frame",
             headers={"Cache-Control": "no-cache, no-store, must-revalidate", "Pragma": "no-cache", "Expires": "0"},
         )
+    # An xTool laser shows a still from its overview camera, refreshed (G2).
+    if xtool_camera.is_xtool(printer):
+        try:
+            first = await xtool_camera.snapshot(printer_id)
+        except xtool_camera.NoXtoolImage as exc:
+            raise HTTPException(status_code=404, detail=f"No laser camera picture: {exc}.") from exc
+        except Exception as exc:
+            raise HTTPException(status_code=503, detail="Failed to take a picture with the laser's camera.") from exc
+        return StreamingResponse(
+            xtool_camera.mjpeg_stream(printer_id, first, request.is_disconnected),
+            media_type="multipart/x-mixed-replace; boundary=frame",
+            headers={"Cache-Control": "no-cache, no-store, must-revalidate", "Pragma": "no-cache", "Expires": "0"},
+        )
     if prusalink_camera.lacks_builtin_camera(printer):
         raise HTTPException(status_code=404, detail="No camera configured for this printer; set an external camera.")
 
@@ -1774,6 +1787,21 @@ async def _snapshot_response(printer_id: int, printer: Printer) -> Response:
             raise HTTPException(status_code=404, detail=f"No preview image: {exc}.") from exc
         except Exception as exc:
             raise HTTPException(status_code=503, detail="Failed to fetch the preview image from PrusaLink.") from exc
+        return Response(
+            content=frame_data,
+            media_type="image/jpeg",
+            headers={
+                "Cache-Control": "no-cache, no-store, must-revalidate",
+                "Content-Disposition": f'inline; filename="snapshot_{printer_id}.jpg"',
+            },
+        )
+    if xtool_camera.is_xtool(printer):
+        try:
+            frame_data = await xtool_camera.snapshot(printer_id)
+        except xtool_camera.NoXtoolImage as exc:
+            raise HTTPException(status_code=404, detail=f"No laser camera picture: {exc}.") from exc
+        except Exception as exc:
+            raise HTTPException(status_code=503, detail="Failed to take a picture with the laser's camera.") from exc
         return Response(
             content=frame_data,
             media_type="image/jpeg",

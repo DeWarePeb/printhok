@@ -24,9 +24,10 @@ a job runs, so a job is named after the machine, its laser head's power when
 the head reports one, and the local time it started (``xTool M2 · 10 W ·
 17-12 14:32``); its progress stays 0 until it finishes. The task id goes out
 as the job's ``subtask_id``, so after a restart the archive is found again by
-id, not by a name whose time would then differ. Sending jobs (``.xf`` projects from xTool Studio) and the
-cameras are not here; ``start_print`` and ``upload_file`` return ``False`` and
-the scheduler refuses the printer before it gets that far.
+id, not by a name whose time would then differ. ``snapshot`` takes a still
+from one of the cameras (G2, ``xtool_camera.py``). Sending jobs (``.xf``
+projects from xTool Studio) is not here; ``start_print`` and ``upload_file``
+return ``False`` and the scheduler refuses the printer before it gets that far.
 
 Pairing etiquette, learned from the Home Assistant integration
 (thecodingdad/ha-xtool#101): while the device waits for its button to pair
@@ -52,6 +53,7 @@ from backend.app.services.bambu_mqtt import MQTTLogEntry, PrinterState
 from backend.app.services.xtool_wsv2 import (
     PORT,
     XtoolConnection,
+    XtoolFileError,
     XtoolPairingFailed,
     XtoolPairingRequired,
     XtoolRequestError,
@@ -71,6 +73,9 @@ PATH_LID = "/v1/project/peripheral/lid"
 # Asked on connect; the device also pushes it when a head is swapped.
 PATH_LASER_HEAD = "/v1/project/laser-head/info"
 PATH_CONTROL = "/v1/project/device/control"
+# POST ?name=far|near|side answers {filename}; the JPEG then comes over file_stream.
+PATH_CAMERA_SNAP = "/v1/platform/camera/snap"
+SNAPSHOT_TIMEOUT = 15.0
 
 # The M2's modes (Studio's JS002 bundle) and the older P_* names some
 # firmware still sends, onto the Bambu gcode_state vocabulary. Framing and
@@ -706,6 +711,32 @@ class XtoolClient:
         # Studio's resumePrint sends RESUME; the HA integration resumes with
         # START, which older firmware may need. Try RESUME first.
         return self._command("job resume", "RESUME", fallback="START")
+
+    # -------------------------------------------------------------- camera
+
+    def snapshot(self, camera: str = "far") -> bytes:
+        """A still from one of the laser's cameras (``far``, ``near`` or ``side``), as JPEG.
+
+        Blocks until the picture is here: call it from a worker thread. Raises
+        ``ConnectionError`` when there is no connection to ask over, or while
+        someone else pairs (a request then would end that pairing).
+        """
+        loop, conn = self._loop, self._conn
+        if loop is None or conn is None or not conn.ready:
+            raise ConnectionError("the laser is not connected")
+        if self.quiet:
+            raise ConnectionError("someone is pairing with the laser; try again in a minute")
+        future = asyncio.run_coroutine_threadsafe(self._snapshot(conn, camera), loop)
+        return future.result(SNAPSHOT_TIMEOUT * 2 + 5)
+
+    async def _snapshot(self, conn: XtoolConnection, camera: str) -> bytes:
+        reply = _as_dict(
+            await conn.request(PATH_CAMERA_SNAP, "POST", params={"name": camera}, timeout=SNAPSHOT_TIMEOUT)
+        )
+        filename = reply.get("filename")
+        if not isinstance(filename, str) or not filename:
+            raise XtoolFileError(f"the laser named no picture for its {camera} camera ({reply})")
+        return await conn.download_file(filename, timeout=SNAPSHOT_TIMEOUT)
 
     def start_print(self, filename: str, plate_id: int = 1, **_options: Any) -> bool:  # noqa: ARG002
         """Not offered: jobs come from xTool Studio."""

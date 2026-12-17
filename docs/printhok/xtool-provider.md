@@ -17,7 +17,7 @@ real duration, pause / resume / cancel, the lid and alarm in the card's raw data
 comes for free once the M2's smart plug is linked to the printer in Printhok (see "Smart plug").
 
 **Out, on purpose:** sending jobs (the M2 takes `.xf` projects from xTool Studio, not G-code), the
-camera (needs the `file_stream` channel; a later G2, as F2 was for the Prusa), inkjet levels, laser
+camera (needs the `file_stream` channel; built later as G2, see `features.md`), inkjet levels, laser
 settings, accessories, firmware updates. A route that was never taught about this provider gets
 `False` through the same `__getattr__` fall-through as the PrusaLink client.
 

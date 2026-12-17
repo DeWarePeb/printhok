@@ -16,7 +16,7 @@ from backend.app.services.xtool_client import (
     map_mode,
     pair_xtool,
 )
-from backend.tests.unit.services.fake_xtool import TOKEN, FakeXtool, process_notice, state_report
+from backend.tests.unit.services.fake_xtool import PICTURE, TOKEN, FakeXtool, process_notice, state_report
 
 TASK = "c0ffee00-1234"
 # The machine, maybe the head's power, then the local start time.
@@ -259,6 +259,16 @@ def test_lid_and_alarm_pushes_land_in_raw_data():
     assert client.state.raw_data["alarm"] == [{"code": 1}]
 
 
+def test_a_snapshot_needs_a_connection_and_no_one_pairing():
+    client = Recorder().client()
+    with pytest.raises(ConnectionError, match="not connected"):
+        client.snapshot()
+    client._loop, client._conn = object(), type("Conn", (), {"ready": True})()
+    client._on_push(state_report("SecureConfirm"))
+    with pytest.raises(ConnectionError, match="pairing"):
+        client.snapshot()
+
+
 def test_commands_need_a_connection_and_a_job():
     client = Recorder().client()
     assert client.pause_print() is False
@@ -336,6 +346,12 @@ async def test_against_the_fake_laser(device):
         assert rec.completes[0]["status"] == "completed"
         # The device's own time for the job, not the wall clock.
         assert rec.completes[0]["actual_time_seconds"] == 321
+
+        # G2: a still from the overview camera, asked from a worker thread.
+        assert await asyncio.to_thread(client.snapshot) == PICTURE
+        assert device.snap_names == ["far"]
+        assert await asyncio.to_thread(client.snapshot, "side") == PICTURE
+        assert device.snap_names == ["far", "side"]
     finally:
         await asyncio.to_thread(client.disconnect, 2)
 

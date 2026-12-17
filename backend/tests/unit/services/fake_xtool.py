@@ -2,11 +2,13 @@
 
 Enough of the device for the transport and client tests: the parity
 handshake with and without a token, button pairing, the heartbeat, the M2
-status routes and job control, and pushes sent on demand.
+status routes and job control, the camera snap with its file_stream download,
+and pushes sent on demand.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 from typing import Any
 
@@ -16,6 +18,8 @@ from backend.app.services import xtool_wsv2
 
 TOKEN = "tok-printhok"
 SESSION = "sess-1"
+# A JPEG as far as anyone here looks: the start-of-image marker, then filler.
+PICTURE = b"\xff\xd8\xff\xe0" + bytes(range(256)) * 10
 
 
 class FakeXtool:
@@ -33,6 +37,17 @@ class FakeXtool:
         self.requests: list[dict[str, Any]] = []
         self.controls: list[str] = []
         self.refuse_actions: set[str] = set()
+        # The camera: what a snap returns, the window the download handshake
+        # allows, how big each FILE_DATA packet is, and what was asked.
+        self.picture = PICTURE
+        self.packet_size = 1000
+        self.chunk = 300
+        self.wrong_digest = False
+        self.snap_names: list[str] = []
+        self.file_requests: list[tuple[int, int, int]] = []
+        self.file_socket_ids: list[str] = []
+        self.instruction_ids: list[str] = []
+        self.finished: list[dict[str, Any]] = []
         self._auth_polls = 0
         self._ws: web.WebSocketResponse | None = None
         self._runner: web.AppRunner | None = None
@@ -65,9 +80,12 @@ class FakeXtool:
         return [r["url"] for r in self.requests]
 
     async def _handler(self, request: web.Request) -> web.WebSocketResponse:
+        if request.query.get("function") == "file_stream":
+            return await self._file_handler(request)
         ws = web.WebSocketResponse()
         await ws.prepare(request)
         self._ws = ws
+        self.instruction_ids.append(request.query.get("id", ""))
         buffer = b""
         async for msg in ws:
             if msg.type != WSMsgType.BINARY:
@@ -79,6 +97,33 @@ class FakeXtool:
                 answer = self._answer(req)
                 if answer is not None:
                     await ws.send_bytes(xtool_wsv2.encode_json(answer))
+        return ws
+
+    async def _file_handler(self, request: web.Request) -> web.WebSocketResponse:
+        """Answer each FILE_REQUEST with FILE_DATA packets of ``chunk`` bytes."""
+        ws = web.WebSocketResponse()
+        await ws.prepare(request)
+        self.file_socket_ids.append(request.query.get("id", ""))
+        buffer = b""
+        async for msg in ws:
+            if msg.type != WSMsgType.BINARY:
+                continue
+            frames, buffer = xtool_wsv2.decode_frames(buffer + msg.data)
+            for protocol_type, payload in frames:
+                if protocol_type != xtool_wsv2.PROTOCOL_FILE_TRANSFER or payload[0] != xtool_wsv2.FILE_OP_REQUEST:
+                    continue
+                channel = payload[1]
+                offset = int.from_bytes(payload[2:7], "big")
+                window = int.from_bytes(payload[7:10], "big")
+                self.file_requests.append((channel, offset, window))
+                # A keep-alive first, as the device sends now and then.
+                await ws.send_bytes(xtool_wsv2.encode_frame(b"\x82", xtool_wsv2.PROTOCOL_FILE_TRANSFER))
+                end = offset + window
+                while offset < end:
+                    piece = self.picture[offset : min(end, offset + self.chunk)]
+                    packet = bytes([xtool_wsv2.FILE_OP_DATA, channel]) + offset.to_bytes(5, "big") + piece
+                    await ws.send_bytes(xtool_wsv2.encode_frame(packet, xtool_wsv2.PROTOCOL_FILE_TRANSFER))
+                    offset += len(piece)
         return ws
 
     def _answer(self, req: dict[str, Any]) -> dict[str, Any] | None:
@@ -114,6 +159,20 @@ class FakeXtool:
             data = {"singleTime": self.single_time, "totalTime": "9000", "standbyTime": "100", "count": "4"}
         elif url == "/v1/platform/device/machine-info":
             data = {"sn": "MLMK-TEST", "deviceName": "xTool M2", "firmware": {"package_version": "40.141.015"}}
+        elif url == "/v1/platform/camera/snap":
+            name = (req.get("params") or {}).get("name", "")
+            self.snap_names.append(name)
+            data = {"filename": f"/tmp/{name}_1734000000.jpg"}
+        elif url == xtool_wsv2.FILE_DOWNLOAD_URL:
+            digest = hashlib.md5(self.picture).hexdigest()  # noqa: S324
+            data = {
+                "filesize": len(self.picture),
+                "digesttype": 1,
+                "digestdata": "0" * 32 if self.wrong_digest else digest,
+                "packetsize": self.packet_size,
+            }
+        elif url == xtool_wsv2.FILE_FINISH_URL:
+            self.finished.append(req.get("data") or {})
         elif url == "/v1/project/laser-head/info":
             data = {"type": "LASER", "power": 10}
         elif url == "/v1/project/device/control":
