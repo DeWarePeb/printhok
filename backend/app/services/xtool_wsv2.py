@@ -31,11 +31,14 @@ What goes over the wire:
   409 / 503 (pairing blocked, most often because another client polled).
 - ``GET /v1/user/ping`` with the fixed transactionId 65510 every 3 s; no answer
   within 11 s and the connection counts as dead.
+- Files the device names (a camera snap) come over a second socket of the
+  same session, ``function=file_stream``: see ``download_file``.
 """
 
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import logging
 import ssl
@@ -79,6 +82,23 @@ TRANSACTION_ID_WRAP = 65500
 FRAME_MAGIC = b"\xba\xbe"
 FRAME_HEADER_LEN = 10
 PROTOCOL_JSON = 4
+
+# File transfer on the ``function=file_stream`` socket (Studio's FileDownloader;
+# ha-xtool ``docs/PROTOCOL.md``, "File transfer (WS-V2)").
+PROTOCOL_FILE_TRANSFER = 33
+FILE_DOWNLOAD_URL = "/v1/filetransfer/download"
+FILE_FINISH_URL = "/v1/filetransfer/finish"
+FILE_OP_REQUEST = 1  # client -> device: channel, offset (5 bytes), window (3 bytes)
+FILE_OP_DATA = 129  # device -> client: channel, offset (5 bytes), the bytes
+FILE_DATA_HEADER = 7
+FILE_DIGEST_MD5 = 1
+FILE_TYPE_CUSTOM = 5  # camera snaps and logs
+FILE_WINDOW = 5 * 1024 * 1024
+FILE_PACKET = 1024 * 1024
+FILE_MAX_CHANNEL = 255
+FILE_TIMEOUT = 15.0
+# A camera still is a few hundred kilobytes; refuse anything far beyond that.
+FILE_MAX_BYTES = 16 * 1024 * 1024
 
 
 # --------------------------------------------------------------- framing
@@ -186,6 +206,10 @@ class XtoolRequestError(RuntimeError):
         self.message = message
 
 
+class XtoolFileError(RuntimeError):
+    """A file the device named could not be fetched over the file_stream socket."""
+
+
 class XtoolPairingRequired(ConnectionError):
     """The device does not know this client (any more): it has to be paired."""
 
@@ -256,10 +280,18 @@ class XtoolConnection:
         self.closed = asyncio.Event()
         self.last_message_at: float = 0.0
         self.close_reason: str | None = None
+        self._file_channel = 0
+        # One download at a time: each one opens its own file_stream socket.
+        self._file_lock = asyncio.Lock()
 
     @property
     def url(self) -> str:
         return f"{self._scheme}://{self.host}:{self.port}{PATH}?id={self._session_id}&function=instruction"
+
+    @property
+    def file_stream_url(self) -> str:
+        """The file socket belongs to this session: same ``id`` as the instruction channel."""
+        return f"{self._scheme}://{self.host}:{self.port}{PATH}?id={self._session_id}&function=file_stream"
 
     @property
     def ready(self) -> bool:
@@ -506,6 +538,142 @@ class XtoolConnection:
             # Cancelled rather than failed: the heartbeat that waits on it is
             # being cancelled too, and nobody would read the exception.
             self._ping.cancel()
+
+    # ------------------------------------------------------------- files
+
+    async def download_file(
+        self,
+        filename: str,
+        *,
+        file_type: int = FILE_TYPE_CUSTOM,
+        timeout: float = FILE_TIMEOUT,
+        max_bytes: int = FILE_MAX_BYTES,
+    ) -> bytes:
+        """Fetch a file the device named (a camera snap, a log), as Studio does.
+
+        ``PUT /v1/filetransfer/download`` on this channel reserves a one-byte
+        transfer channel and answers the size and MD5. A fresh
+        ``function=file_stream`` socket then asks for the bytes a window at a
+        time (``FILE_REQUEST``, sent without a payload CRC as Studio sends it)
+        and gets them back as ``FILE_DATA`` packets that carry their own
+        offset. The MD5 is checked before ``/v1/filetransfer/finish``; on a
+        mismatch Studio skips the finish, and so does this.
+        """
+        if not self.ready or self._http is None:
+            raise ConnectionError("not connected")
+        async with self._file_lock:
+            deadline = time.monotonic() + timeout
+            self._file_channel = self._file_channel % FILE_MAX_CHANNEL + 1
+            channel = self._file_channel
+            handshake = await self.request(
+                FILE_DOWNLOAD_URL,
+                "PUT",
+                data={
+                    "filetype": file_type,
+                    "filename": filename,
+                    "digesttype": FILE_DIGEST_MD5,
+                    "channel": channel,
+                    "packetsize": FILE_PACKET,
+                },
+                timeout=timeout,
+            )
+            if not isinstance(handshake, dict):
+                handshake = {}
+            try:
+                size = int(handshake.get("filesize") or 0)
+            except (TypeError, ValueError):
+                size = 0
+            if size <= 0:
+                raise XtoolFileError(f"{filename}: the device reports no file size ({handshake})")
+            if size > max_bytes:
+                raise XtoolFileError(f"{filename}: {size} bytes is more than the {max_bytes} allowed")
+            window_cap = FILE_WINDOW
+            packet = handshake.get("packetsize")
+            if isinstance(packet, int) and not isinstance(packet, bool) and packet > 0:
+                window_cap = min(window_cap, packet)
+            data = await self._receive_file(channel, size, window_cap, deadline, filename)
+            digest = str(handshake.get("digestdata") or "")
+            if digest and hashlib.md5(data).hexdigest().lower() != digest.lower():  # noqa: S324 - the device's checksum
+                raise XtoolFileError(f"{filename}: MD5 does not match the device's")
+            try:
+                await self.request(
+                    FILE_FINISH_URL,
+                    "PUT",
+                    data={"code": 0, "message": "file transfer finish", "channel": channel},
+                    timeout=max(1.0, deadline - time.monotonic()),
+                )
+            except (TimeoutError, XtoolRequestError) as exc:
+                # The bytes are here and checked; the device tidies up on its own.
+                logger.debug("xTool %s: filetransfer/finish for %s failed: %s", self.host, filename, exc)
+            return data
+
+    async def _receive_file(self, channel: int, size: int, window_cap: int, deadline: float, filename: str) -> bytes:
+        assert self._http is not None
+        try:
+            ws = await asyncio.wait_for(
+                self._http.ws_connect(
+                    self.file_stream_url,
+                    ssl=_no_verify_ssl_context() if self._scheme == "wss" else False,
+                    timeout=aiohttp.ClientWSTimeout(ws_close=5.0),  # pyright: ignore[reportCallIssue]
+                    headers={"Origin": ORIGIN},
+                    max_msg_size=0,
+                ),
+                max(0.1, deadline - time.monotonic()),
+            )
+        except Exception as exc:
+            raise XtoolFileError(f"{filename}: could not open the file socket: {exc}") from exc
+        buffer = bytearray(size)
+        received = 0
+        in_window = 0
+        rx = b""
+
+        async def ask(offset: int) -> int:
+            window = min(window_cap, size - offset)
+            packet = bytes([FILE_OP_REQUEST, channel & 0xFF]) + offset.to_bytes(5, "big") + window.to_bytes(3, "big")
+            await ws.send_bytes(encode_frame(packet, PROTOCOL_FILE_TRANSFER, with_crc=False))
+            return window
+
+        try:
+            window = await ask(0)
+            while received < size:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise XtoolFileError(f"{filename}: timed out with {received} of {size} bytes")
+                try:
+                    msg = await asyncio.wait_for(ws.receive(), remaining)
+                except TimeoutError as exc:
+                    raise XtoolFileError(f"{filename}: timed out with {received} of {size} bytes") from exc
+                if msg.type in (aiohttp.WSMsgType.CLOSE, aiohttp.WSMsgType.CLOSED, aiohttp.WSMsgType.CLOSING):
+                    raise XtoolFileError(f"{filename}: the device closed the file socket at {received} of {size}")
+                if msg.type == aiohttp.WSMsgType.ERROR:
+                    raise XtoolFileError(f"{filename}: file socket error: {ws.exception()}")
+                if msg.type != aiohttp.WSMsgType.BINARY:
+                    continue
+                frames, rx = decode_frames(rx + msg.data)
+                for protocol_type, payload in frames:
+                    # Anything else on this socket (a one-byte keep-alive, another
+                    # channel's packet) is not this file's.
+                    if (
+                        protocol_type != PROTOCOL_FILE_TRANSFER
+                        or len(payload) < FILE_DATA_HEADER
+                        or payload[0] != FILE_OP_DATA
+                        or payload[1] != channel & 0xFF
+                    ):
+                        continue
+                    offset = int.from_bytes(payload[2:7], "big")
+                    content = payload[FILE_DATA_HEADER:][: max(0, size - offset)]
+                    buffer[offset : offset + len(content)] = content
+                    received += len(content)
+                    in_window += len(content)
+                if in_window >= window and received < size:
+                    in_window = 0
+                    window = await ask(received)
+        finally:
+            try:
+                await ws.close()
+            except Exception:  # noqa: BLE001
+                pass
+        return bytes(buffer)
 
     # ------------------------------------------------------------ close
 

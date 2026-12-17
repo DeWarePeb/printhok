@@ -890,7 +890,7 @@ the client stops rather than retrying (each retry would put the laser in its pai
 card says to pair again, and the edit dialog has "Pair again".
 
 **What it does not do, on purpose.** No sending jobs (the scheduler fails the item with the
-reason), no camera (the camera routes treat it as a printer without a built-in one), no inkjet
+reason), no camera here (G2 added it), no inkjet
 levels, no temperatures on the card, no file manager, no timelapse, no filament booking. Firmware
 shows the installed version only.
 
@@ -905,6 +905,33 @@ Files: `services/xtool_wsv2.py`, `xtool_client.py` (new); hooks in `printer_mana
 `schemas/printer.py`, `routes/printers.py`, `routes/firmware.py`, `main.py`, `print_scheduler.py`,
 `usage_tracker.py`, `virtual_printer/mqtt_bridge.py`; frontend `PrintersPage.tsx`, `api/client.ts`,
 `utils/tvMode.ts` and twelve keys in all sixteen locale files.
+
+### G2 · An xTool laser's camera is a still from its overview camera ⚠️ not yet run against the laser
+
+The M2's card had no picture: G1 sent its camera routes to "no built-in camera". The laser has three
+cameras (`far` over the whole bed, `near`, `side`), but no stream Studio uses for a photo: Studio
+asks `POST /v1/platform/camera/snap?name=<camera>`, gets a file name (`/tmp/<name>_<ts>.jpg` on
+an M2) and fetches that JPEG over a second socket of the same session, `function=file_stream`.
+
+**What it does.** `XtoolConnection.download_file` is Studio's FileDownloader, ported from
+ha-xtool: `PUT /v1/filetransfer/download` reserves a one-byte channel and answers size and MD5, the
+file socket asks for the bytes a window at a time (`FILE_REQUEST`, sent without a payload CRC as
+Studio does) and gets `FILE_DATA` packets that carry their own offset; the MD5 is checked before
+`/v1/filetransfer/finish`, which a mismatch skips. One download at a time per connection, at most
+16 MiB. `XtoolClient.snapshot` runs snap plus download on the client's loop. `services/xtool_camera.py`
+asks the `far` camera, shares a still for three seconds so the card and the cam wall cost the laser
+one capture, and runs one capture at a time per laser. `/camera/snapshot` returns it;
+`/camera/stream` repeats it as MJPEG with a fresh capture every five seconds and keeps the last good
+one when a capture fails. Not connected, or someone pairing (a request then would end the pairing,
+ha-xtool#101): 404 with the reason. An external camera still wins.
+
+**Not verified.** Covered by tests against the fake M2 (the download over three windows, the same
+session id on both sockets, the MD5 refusal, the size cap) and route tests; not yet pointed at the
+laser. HA's ha-xtool takes the same three camera stills from this M2.
+
+Files: `services/xtool_camera.py` (new), `xtool_wsv2.py`, `xtool_client.py`, `routes/camera.py`;
+tests in `tests/unit/services/test_xtool_camera.py`, `test_xtool_wsv2.py`, `test_xtool_client.py`,
+`fake_xtool.py` and `tests/integration/test_camera_xtool.py`.
 
 ---
 

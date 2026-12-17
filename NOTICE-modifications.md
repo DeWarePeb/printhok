@@ -55,22 +55,24 @@ pause/resume/stop and an archive with the print file, but no upload or dispatch.
 ### xTool (fork-original, transport ported from thecodingdad/ha-xtool)
 
 Printers with `provider = "xtool"` are xTool lasers (written for the M2), watched over xTool's V2
-protocol: status, the job lifecycle into the archive, and pause/resume/cancel, but no upload,
-dispatch, camera or temperatures.
+protocol: status, the job lifecycle into the archive, pause/resume/cancel and a still from the
+overview camera, but no upload, dispatch or temperatures.
 
 - **New:** `backend/app/services/xtool_wsv2.py` — the transport: the TLS WebSocket on port 28900,
   the 10-byte frame envelope with its two CRC-16/ARC sums, the parity handshake with button pairing,
-  and the heartbeat. **Ported** from the `xtool` Home Assistant integration,
+  the heartbeat, and the windowed file download over the `file_stream` socket. **Ported** from the `xtool` Home Assistant integration,
   [thecodingdad/ha-xtool](https://github.com/thecodingdad/ha-xtool)
   (`custom_components/xtool/protocols/ws_v2/protocol.py` and `docs/PROTOCOL.md`), which is under the
   MIT license; its notice is reproduced below.
 - **New:** `backend/app/services/xtool_client.py` — a client with the same duck-typed surface on its
   own thread and event loop; maps the laser's modes and job events onto the print lifecycle.
+- **New:** `backend/app/services/xtool_camera.py` — the camera routes' picture for a laser: a still
+  from its `far` camera, shared for a few seconds, repeated as MJPEG.
 - **New:** `POST /printers/xtool/pair`, which waits for the button on the laser and returns the
   pairing token kept in the printer's `auth_token`.
 - **Modified hooks:** `backend/app/services/printer_manager.py`, `print_scheduler.py`,
   `usage_tracker.py`, `virtual_printer/mqtt_bridge.py`, `backend/app/api/routes/printers.py`,
-  `firmware.py`, `backend/app/schemas/printer.py`, `backend/app/main.py`.
+  `firmware.py`, `camera.py`, `backend/app/schemas/printer.py`, `backend/app/main.py`.
 - **Frontend:** a fourth printer type with the laser's address and a Pair step, an xTool badge, and
   no temperatures on its card.
 

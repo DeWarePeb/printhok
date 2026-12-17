@@ -7,6 +7,7 @@ import pytest
 from backend.app.services import xtool_wsv2
 from backend.app.services.xtool_wsv2 import (
     XtoolConnection,
+    XtoolFileError,
     XtoolPairingFailed,
     XtoolPairingRequired,
     crc16,
@@ -14,7 +15,7 @@ from backend.app.services.xtool_wsv2 import (
     encode_frame,
     encode_json,
 )
-from backend.tests.unit.services.fake_xtool import SESSION, TOKEN, FakeXtool, state_report
+from backend.tests.unit.services.fake_xtool import PICTURE, SESSION, TOKEN, FakeXtool, state_report
 
 # ------------------------------------------------------------------ framing
 
@@ -173,3 +174,59 @@ async def test_device_closing_fails_waiting_requests(device):
     await asyncio.wait_for(conn.wait_closed(), 2)
     with pytest.raises(ConnectionError):
         await conn.request("/v1/platform/device/state/sync", "POST")
+
+
+# ------------------------------------------------------------ file_stream
+
+
+async def test_a_file_comes_over_the_file_socket_a_window_at_a_time(device):
+    conn = XtoolConnection("127.0.0.1", port=device.port, token=TOKEN)
+    await conn.open()
+    try:
+        data = await conn.download_file("/tmp/far_1.jpg")
+        assert data == PICTURE
+        handshake = next(r for r in device.requests if r["url"] == xtool_wsv2.FILE_DOWNLOAD_URL)
+        assert handshake["method"] == "PUT"
+        assert handshake["data"]["filename"] == "/tmp/far_1.jpg"
+        assert handshake["data"]["filetype"] == 5 and handshake["data"]["digesttype"] == 1
+        channel = handshake["data"]["channel"]
+        # The device allowed 1000-byte windows: each next one is asked at the bytes received.
+        size = len(PICTURE)
+        assert device.file_requests == [(channel, 0, 1000), (channel, 1000, 1000), (channel, 2000, size - 2000)]
+        # The file socket is a second socket of the same session.
+        assert device.file_socket_ids == device.instruction_ids[-1:]
+        assert device.finished == [{"code": 0, "message": "file transfer finish", "channel": channel}]
+        # The next download gets the next channel.
+        await conn.download_file("/tmp/far_2.jpg")
+        assert device.file_requests[-1][0] == channel + 1
+    finally:
+        await conn.close()
+
+
+async def test_a_file_that_fails_its_md5_is_refused_without_a_finish(device):
+    device.wrong_digest = True
+    conn = XtoolConnection("127.0.0.1", port=device.port, token=TOKEN)
+    await conn.open()
+    try:
+        with pytest.raises(XtoolFileError, match="MD5"):
+            await conn.download_file("/tmp/far_1.jpg")
+        assert device.finished == []
+    finally:
+        await conn.close()
+
+
+async def test_a_file_bigger_than_allowed_is_not_fetched(device):
+    conn = XtoolConnection("127.0.0.1", port=device.port, token=TOKEN)
+    await conn.open()
+    try:
+        with pytest.raises(XtoolFileError, match="allowed"):
+            await conn.download_file("/tmp/far_1.jpg", max_bytes=100)
+        assert device.file_requests == []
+    finally:
+        await conn.close()
+
+
+async def test_a_download_needs_a_connection():
+    conn = XtoolConnection("127.0.0.1", port=1, token=TOKEN)
+    with pytest.raises(ConnectionError):
+        await conn.download_file("/tmp/far_1.jpg")
