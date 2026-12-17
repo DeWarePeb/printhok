@@ -274,6 +274,12 @@ export default {
   },
   // Printers page
   printers: {
+    // xTool laser card (G1): no progress, no plate, its own hours.
+    laserCard: {
+      running: '{{time}} 経過',
+      workHours: 'レーザー本体が記録した稼働時間',
+      camera: 'レーザーカメラ',
+    },
     locations: {
       title: 'プリンターの場所',
       backToPrinters: 'プリンターに戻る',
@@ -374,6 +380,7 @@ export default {
       available: '利用可能',
       idle: '待機中',
       printing: '印刷中',
+      lasering: 'レーザー加工中',
       paused: '一時停止',
       offline: 'オフライン',
       problem: '問題',

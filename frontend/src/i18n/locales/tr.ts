@@ -275,6 +275,12 @@ export default {
 
   // Yazıcılar sayfası
   printers: {
+    // xTool laser card (G1): no progress, no plate, its own hours.
+    laserCard: {
+      running: '{{time}} süredir çalışıyor',
+      workHours: 'Lazerin kendi saydığı çalışma süresi',
+      camera: 'Lazer kamerası',
+    },
     locations: {
       title: 'Yazıcı konumları',
       backToPrinters: 'Yazıcılara dön',
@@ -375,6 +381,7 @@ export default {
       available: 'Müsait',
       idle: 'Boşta',
       printing: 'Baskıda',
+      lasering: 'Lazerle işleniyor',
       paused: 'Duraklatıldı',
       offline: 'Çevrimdışı',
       problem: 'Sorun',

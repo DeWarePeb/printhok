@@ -275,6 +275,12 @@ export default {
     withdrawSuccess: 'Списание выполнено',
   },
   printers: {
+    // xTool laser card (G1): no progress, no plate, its own hours.
+    laserCard: {
+      running: 'Идёт {{time}}',
+      workHours: 'Время работы по счётчику лазера',
+      camera: 'Камера лазера',
+    },
     locations: {
       title: "Расположение принтеров",
       backToPrinters: "Назад к принтерам",
@@ -375,6 +381,7 @@ export default {
       available: "Доступен",
       idle: "Ожидает",
       printing: "Печать",
+      lasering: 'Лазерная обработка',
       paused: "Приостановлен",
       offline: "Не в сети",
       problem: "Проблема",

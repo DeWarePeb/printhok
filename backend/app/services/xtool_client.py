@@ -136,6 +136,26 @@ def host_from_address(address: str) -> str:
     return parsed.hostname or ""
 
 
+def card_fields(raw_data: Any) -> dict[str, Any]:
+    """What the printer card shows for a laser instead of a 3D printer's numbers.
+
+    ``laser_job_started_at``: when the running job started (ISO, UTC), because
+    the laser reports no progress, only that a job runs.
+    ``laser_work_seconds``: the laser's own working-time counter
+    (statistics ``totalTime``, seconds), not the hours Printhok has archived.
+    Both None for any other printer.
+    """
+    raw = _as_dict(raw_data)
+    if raw.get("provider") != PROVIDER:
+        return {"laser_job_started_at": None, "laser_work_seconds": None}
+    started = raw.get("job_started_at")
+    total = _to_int(_as_dict(raw.get("statistics")).get("totalTime"))
+    return {
+        "laser_job_started_at": started if isinstance(started, str) else None,
+        "laser_work_seconds": total if total is not None and total >= 0 else None,
+    }
+
+
 # The power word in a head type such as ``LASER_BLUE_20W``.
 _HEAD_POWER = re.compile(r"(\d+(?:\.\d+)?)W", re.IGNORECASE)
 
@@ -261,6 +281,8 @@ class XtoolClient:
         self._last_action: str | None = None
         self._cancel_seen = False
         self._job_started_at: float | None = None
+        # The same moment on the wall clock, for the card's "running 7 min".
+        self._job_started_wall: float | None = None
         self._quiet_until: float = 0.0
         self._polls = 0
         self._lid_open: bool | None = None
@@ -527,6 +549,10 @@ class XtoolClient:
         if new_state in _ACTIVE and previous not in _ACTIVE:
             # A job starts, or the first sample shows one already running.
             self._job_name = None
+            # Set here, not in _emit: raw data is stamped before that runs.
+            self._job_started_wall = time.time()
+        elif new_state not in _ACTIVE:
+            self._job_started_wall = None
         if new_state in _ACTIVE or new_state == "FINISH":
             if self._job_name is None:
                 # Named once, when first seen: a pause or a finish keeps the name.
@@ -573,6 +599,11 @@ class XtoolClient:
             "statistics": dict(self._statistics),
             "pairing_required": self.pairing_required,
             "print_duration": elapsed,
+            "job_started_at": (
+                datetime.fromtimestamp(self._job_started_wall, timezone.utc).isoformat()
+                if self._job_started_wall is not None
+                else None
+            ),
             "estimated_time": None,
             "ams": [],
             "vt_tray": [],

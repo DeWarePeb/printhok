@@ -843,6 +843,12 @@ def _queue_preheat_status(printer_id: int) -> QueuePreheat | None:
     return QueuePreheat(**info) if isinstance(info, dict) else None
 
 
+def xtool_card_fields(raw_data) -> dict:
+    from backend.app.services.xtool_client import card_fields
+
+    return card_fields(raw_data)
+
+
 def _klippy_field(state, key: str) -> str | None:
     """Read ``raw_data["klippy"][key]`` (Voron patch series). None for anything else."""
     if state is None:
@@ -1124,6 +1130,7 @@ async def _printer_status(db: AsyncSession, printer: Printer) -> PrinterStatus:
         klippy_message=_klippy_field(state, "message"),
         # xTool (G1): the laser wants pairing again; the client stamps it.
         pairing_required=raw_data.get("pairing_required") is True,
+        **xtool_card_fields(raw_data),
         ams_filament_backup=state.ams_filament_backup if state else None,
         awaiting_plate_clear=printer_manager.is_awaiting_plate_clear(printer_id),
         queue_preheat=_queue_preheat_status(printer_id),

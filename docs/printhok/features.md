@@ -881,6 +881,16 @@ logged and kept in `raw_data.laser_head`. The end completes the archive, a cance
 as **aborted** and an error as failed, with the laser's own time for the job when its statistics
 give one. Pause, resume and cancel work. Lid and alarm are in the raw data.
 
+**The card reads like a laser** (after the first real jobs, 2026-12-17). While a job runs, the
+cover square shows a still from the overview camera (`components/LaserCard.tsx`, refreshed every
+minute and swapped in only once loaded, so a camera that is off leaves the placeholder), the status
+says "Lasering", and the progress bar, which the laser never moves, gives way to how long the job
+has been running, from `laser_job_started_at` in the status. There is no plate badge: a laser has no
+bed to clear. The clock in the header is the laser's own working-time counter
+(`laser_work_seconds`, statistics `totalTime`), not the hours Printhok has archived for it.
+`xtool_client.card_fields` fills both status fields, on the poll and the WebSocket alike; they are
+None for every other printer.
+
 **Pairing.** The add dialog asks the address, then has a Pair step: `POST /printers/xtool/pair`
 waits up to a minute for the button on the laser and returns the token, which is stored in
 `auth_token` (optional: some devices issue none). While the laser waits for its button, any request
