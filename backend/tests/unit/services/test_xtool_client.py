@@ -81,6 +81,11 @@ def test_job_name():
         ({"power": "10W"}, None),
         ({"power": True}, None),
         ({"type": "INKJET"}, None),
+        # What the M2 (firmware 40.141.015) really answers: no power, a type.
+        ({"type": "LASER_BLUE_20W", "typeId": 21, "sn": "MLMP-TEST", "workTime": 8923}, "20 W blue"),
+        ({"type": "LASER_IR_2W"}, "2 W IR"),
+        ({"type": "LASER_0W"}, None),
+        ({"type": "LASER_BLUE_20W", "power": 10}, "10 W"),
         (None, None),
         ([10], None),
     ],

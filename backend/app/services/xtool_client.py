@@ -21,7 +21,7 @@ The *watching* half only:
 A laser has no nozzle, bed, filament or layers: temperatures stay empty and
 there is no spool slot. The device reports no file name and no progress while
 a job runs, so a job is named after the machine, its laser head's power when
-the head reports one, and the local time it started (``xTool M2 · 10 W ·
+the head reports one, and the local time it started (``xTool M2 · 20 W blue ·
 17-12 14:32``); its progress stays 0 until it finishes. The task id goes out
 as the job's ``subtask_id``, so after a restart the archive is found again by
 id, not by a name whose time would then differ. ``snapshot`` takes a still
@@ -41,6 +41,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 import threading
 import time
 from collections.abc import Callable
@@ -135,6 +136,10 @@ def host_from_address(address: str) -> str:
     return parsed.hostname or ""
 
 
+# The power word in a head type such as ``LASER_BLUE_20W``.
+_HEAD_POWER = re.compile(r"(\d+(?:\.\d+)?)W", re.IGNORECASE)
+
+
 def _as_dict(value: Any) -> dict[str, Any]:
     return value if isinstance(value, dict) else {}
 
@@ -149,19 +154,34 @@ def _to_int(value: Any) -> int | None:
 
 
 def head_label(info: Any) -> str | None:
-    """``10 W`` from the laser head's info, or None when it names no power.
+    """``20 W blue`` from the laser head's info, or None when it names no power.
 
-    Studio documents the reply only as ``{type, power, ...}``; the raw reply is
-    logged on connect and kept in ``raw_data`` so the real shape can be read.
+    The M2 (firmware 40.141.015) answers ``laser-head/info`` with no ``power``
+    but a ``type`` such as ``LASER_BLUE_20W`` (and ``typeId`` 21): the power
+    and the source are read from that. A ``power`` field, as Studio's docs
+    have it, is taken first when a head sends one.
     """
-    power = _as_dict(info).get("power")
-    if isinstance(power, bool) or not isinstance(power, (int, float, str)):
+    info = _as_dict(info)
+    power = info.get("power")
+    if not isinstance(power, bool) and isinstance(power, (int, float, str)):
+        try:
+            watts = float(power)
+        except ValueError:
+            watts = 0.0
+        if watts > 0:
+            return f"{watts:g} W"
+    kind = info.get("type")
+    if not isinstance(kind, str):
         return None
-    try:
-        watts = float(power)
-    except ValueError:
-        return None
-    return f"{watts:g} W" if watts > 0 else None
+    words = [w for w in kind.split("_") if w]
+    for i, word in enumerate(words):
+        match = _HEAD_POWER.fullmatch(word)
+        if match is None or float(match.group(1)) <= 0:
+            continue
+        rest = [w for j, w in enumerate(words) if j != i and w.upper() != "LASER"]
+        source = " ".join(w.lower() if len(w) > 2 else w.upper() for w in rest)
+        return f"{float(match.group(1)):g} W {source}".rstrip()
+    return None
 
 
 def job_name(started: datetime, machine: str | None = None, head: str | None = None) -> str:

@@ -4921,6 +4921,19 @@ async def _capture_snapshot_frame(printer_id: int, printer, logger) -> bytes | N
             )
             return None
 
+        # An xTool laser has no Bambu chamber camera to dial: its picture is a
+        # still from its overview camera (G2).
+        if _is_xtool_printer(printer):
+            from backend.app.services import xtool_camera
+
+            try:
+                frame_data = await xtool_camera.snapshot(printer_id)
+            except Exception as e:  # noqa: BLE001 - no picture is not an error here
+                logger.info("[SNAPSHOT] No picture from the laser's camera for printer %s: %s", printer_id, e)
+                return None
+            logger.info("[SNAPSHOT] Laser camera frame: %s bytes", len(frame_data))
+            return _apply_camera_rotation(frame_data, printer, logger) if len(frame_data) <= 2_500_000 else None
+
         # Fresh capture from printer camera
         logger.info("[SNAPSHOT] Capturing fresh frame for printer %s", printer_id)
         from backend.app.services.camera import capture_camera_frame_bytes
@@ -4936,6 +4949,33 @@ async def _capture_snapshot_frame(printer_id: int, printer, logger) -> bytes | N
         logger.warning("[SNAPSHOT] Failed to capture snapshot for printer %s: %s", printer_id, e)
 
     return None
+
+
+def _is_xtool_printer(printer) -> bool:
+    from backend.app.services import xtool_camera
+
+    return xtool_camera.is_xtool(printer)
+
+
+async def _save_xtool_finish_photo(printer_id: int, printer, archive_dir: Path, logger) -> str | None:
+    """The finish photo of an xTool laser: a still from its overview camera (G2)."""
+    import uuid
+
+    from backend.app.services import xtool_camera
+
+    try:
+        frame_data = await xtool_camera.snapshot(printer_id)
+    except Exception as e:  # noqa: BLE001 - a missing photo must not stop the close-out
+        logger.warning("[PHOTO-BG] No finish photo from the laser's camera for printer %s: %s", printer_id, e)
+        return None
+    frame_data = _apply_camera_rotation(frame_data, printer, logger)
+    photos_dir = archive_dir / "photos"
+    photos_dir.mkdir(parents=True, exist_ok=True)
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    photo_filename = f"finish_{timestamp}_{uuid.uuid4().hex[:8]}.jpg"
+    await asyncio.to_thread((photos_dir / photo_filename).write_bytes, frame_data)
+    logger.info("[PHOTO-BG] Saved the laser camera's frame: %s", photo_filename)
+    return photo_filename
 
 
 async def _maybe_bank_inprint_frame(printer_id: int, layer_num: int) -> None:
@@ -10496,6 +10536,11 @@ async def _cleanup_sd_card_after_print(
                     archive_row = await db.execute(select(PrintArchive.filename).where(PrintArchive.id == archive_id))
                     archive_filename = archive_row.scalar_one_or_none()
 
+            if printer and _is_xtool_printer(printer):
+                # Nothing was uploaded to a laser (its jobs come from xTool
+                # Studio) and it has no FTP to delete over: the attempts only
+                # cost twelve seconds and three warnings per job.
+                return
             if printer:
                 from backend.app.services.bambu_ftp import DeleteResult, delete_file_async
                 from backend.app.utils.filename import derive_remote_filename
@@ -12063,6 +12108,8 @@ async def _close_out_print(printer_id: int, data: dict):
                             photo_path = photos_dir / photo_filename
                             await asyncio.to_thread(photo_path.write_bytes, buffered_frame)
                             logger.info("[PHOTO-BG] Saved buffered frame: %s", photo_filename)
+                        elif _is_xtool_printer(printer):
+                            photo_filename = await _save_xtool_finish_photo(printer_id, printer, archive_dir, logger)
                         else:
                             # No active stream - capture new frame
                             from backend.app.services.camera import capture_finish_photo
