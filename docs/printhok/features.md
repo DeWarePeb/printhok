@@ -778,6 +778,23 @@ needs. They derive it from `GITHUB_REPO` now.
 `test_the_updater_points_at_the_fork_not_upstream`. If a rebase ever takes upstream's value back,
 that test is the thing that says so.
 
+### A17 · A same-named file with another print time is not this print's file
+
+A Bambu print whose 3MF cannot be fetched (an X2D keeps it on internal storage unless "Store Sent
+Files on External Storage" is on) borrows its filament from an earlier file with the same name and
+plate. On 2026-12-17 that booked a 103 minute print at the 5.4 g of a 32 minute slice from September.
+
+`usage_tracker._donor_duration_conflicts` now compares the file's slicer time with the printer's
+own estimate and refuses it when they are more than a quarter apart (and more than five minutes).
+The measured duration is not used: a paused print would lose a file that is right. The printer
+often has no estimate yet at print start, so `services/print_estimate.py` records it on the archive
+from the first progress reports. With no estimate at all the name and plate decide, as before.
+
+After a refusal the AMS remaining percentage is used where the spool reports one; otherwise the
+print stays without filament and cost.
+
+---
+
 ## Part F — PrusaLink (fork-original)
 
 ### F1 · A Prusa is watched over PrusaLink ⚠️ not yet run against a printer

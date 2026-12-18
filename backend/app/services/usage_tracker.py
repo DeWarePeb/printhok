@@ -1467,6 +1467,43 @@ def _donor_3mf_conflicts(candidate, expected_plate: int | None) -> str | None:
     return None
 
 
+# How far a donor's slice may be from the printer's own estimate. Re-slices of
+# one model and the printer's rounding stay well inside a quarter (measured on
+# an X2D: 146 against 175 minutes is the widest honest pair); short prints get
+# five minutes, because there a quarter is less than the pre-print routine.
+_DONOR_DURATION_TOLERANCE = 0.25
+_DONOR_DURATION_SLACK_SECONDS = 300
+
+
+def _donor_duration_conflicts(candidate, expected_plate: int | None, expected_seconds: int | None) -> str | None:
+    """Why *candidate*'s print time rules it out as this print, or None.
+
+    The same name and the same plate can still be another print: a model that
+    was changed and sliced again keeps both. A 103 minute print was booked at
+    the 5.4 g of a 32 minute slice of the same name that way.
+
+    *expected_seconds* is the printer's own estimate for the running file, never
+    the measured duration: a print that was paused takes longer than its slice
+    and is still that slice. Without an estimate, or without a print time in the
+    donor, nothing is ruled out.
+    """
+    from backend.app.services.archive import plate_indexes_in_3mf
+    from backend.app.utils.threemf_tools import extract_print_time_from_3mf
+
+    if not expected_seconds or expected_seconds <= 0:
+        return None
+    if expected_plate is None and len(plate_indexes_in_3mf(candidate) or []) > 1:
+        # Which plate's time to compare with is exactly what is not known.
+        return None
+    donor_seconds = extract_print_time_from_3mf(candidate, expected_plate)
+    if not donor_seconds or donor_seconds <= 0:
+        return None
+    allowed = max(_DONOR_DURATION_SLACK_SECONDS, _DONOR_DURATION_TOLERANCE * max(donor_seconds, expected_seconds))
+    if abs(donor_seconds - expected_seconds) <= allowed:
+        return None
+    return f"it was sliced for {donor_seconds // 60} min, the printer estimates {expected_seconds // 60} min"
+
+
 async def _resolve_3mf_fallback(archive, db: AsyncSession, base_dir):
     """Try to find a 3MF file from library or a previous archive when the current archive has none.
 
@@ -1506,6 +1543,10 @@ async def _resolve_3mf_fallback(archive, db: AsyncSession, base_dir):
             archive.filename,
         )
 
+    # On a row that never had a file this is the printer's own estimate. A row
+    # whose file has gone missing holds the sum of all its plates instead.
+    expected_seconds = archive.print_time_seconds if not archive.file_path else None
+
     # 1. Try library files matching the name (match base name at file boundary)
     try:
         lib_result = await db.execute(
@@ -1519,7 +1560,9 @@ async def _resolve_3mf_fallback(archive, db: AsyncSession, base_dir):
             lib_path = Path(lib_file.file_path)
             candidate = lib_path if lib_path.is_absolute() else base_dir / lib_file.file_path
             if candidate.exists() and candidate.suffix == ".3mf":
-                conflict = _donor_3mf_conflicts(candidate, expected_plate)
+                conflict = _donor_3mf_conflicts(candidate, expected_plate) or _donor_duration_conflicts(
+                    candidate, expected_plate, expected_seconds
+                )
                 if conflict:
                     logger.warning(
                         "[UsageTracker] 3MF fallback: not using library file %s for archive %s — %s",
@@ -1553,7 +1596,9 @@ async def _resolve_3mf_fallback(archive, db: AsyncSession, base_dir):
         for prev_archive in prev_result.scalars().all():
             candidate = base_dir / prev_archive.file_path
             if candidate.exists() and candidate.suffix == ".3mf":
-                conflict = _donor_3mf_conflicts(candidate, expected_plate)
+                conflict = _donor_3mf_conflicts(candidate, expected_plate) or _donor_duration_conflicts(
+                    candidate, expected_plate, expected_seconds
+                )
                 if conflict:
                     logger.warning(
                         "[UsageTracker] 3MF fallback: not using archive %s's file for archive %s — %s",
