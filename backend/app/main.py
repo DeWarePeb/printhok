@@ -13705,6 +13705,17 @@ async def lifespan(app: FastAPI):
         state = client.state if client else None
         await _maybe_bank_inprint_frame(printer_id, state.layer_num if state else 0)
 
+        # The printer often has no time estimate yet at print start; a Bambu
+        # archive without a 3MF takes it from the first progress reports.
+        if state and not isinstance(client, FORK_PROVIDER_CLIENTS):
+            from backend.app.services.print_estimate import record_late_estimate
+
+            try:
+                async with async_session() as db:
+                    await record_late_estimate(db, printer_id, percent, state.remaining_time)
+            except Exception as e:
+                logging.getLogger(__name__).warning("Recording the print time estimate failed: %s", e)
+
     printer_manager.set_print_progress_callback(on_print_progress)
 
     # Event-driven bed cooldown: fires whenever bed_temper arrives via MQTT
