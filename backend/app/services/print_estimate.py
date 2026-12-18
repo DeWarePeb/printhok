@@ -42,12 +42,13 @@ async def record_late_estimate(db: AsyncSession, printer_id: int, percent: int, 
         return False
 
     # Bambu's percentage is a share of the time, so what is left scales back up.
-    archive.print_time_seconds = round(remaining_minutes * 60 * 100 / (100 - percent))
+    seconds = round(remaining_minutes * 60 * 100 / (100 - percent))
+    archive.print_time_seconds = seconds
     await db.commit()
     logger.info(
         "Archive %s: print time %d min, from the printer's estimate at %d%%",
         archive.id,
-        archive.print_time_seconds // 60,
+        seconds // 60,
         percent,
     )
     return True
