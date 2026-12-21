@@ -881,6 +881,34 @@ instead of a Bambu connection attempt. An external camera still wins on every pr
 Files: `services/prusalink_camera.py` (new), `prusalink_client.py`, `routes/camera.py`; tests in
 `tests/unit/services/test_prusalink_camera.py` and `test_prusalink_client.py`.
 
+### F3 · A toolchanger has a spool slot per tool ⚠️ not yet run against a multi-tool print
+
+Frits got a Bondtech INDX with eight tools. PrusaLink says nothing about it: `/api/v1/status`
+still carries one nozzle temperature, `/api/v1/info` says `mmu: false`, and there is no tool
+list and no active tool. So the card kept its single "External" slot and a multi-tool print
+booked all its filament to that one spool.
+
+**What it does.** The number of tools is the printer's `nozzle_count` (8 for Frits; PrusaLink
+cannot tell, so it is set on the printer). With more than one, `PrusaLinkClient` reports the
+tools as AMS units of four trays — the arrangement a Happy Hare MMU's gates have on a Klipper
+printer — so the global tray id is the tool number, and it drops the external slot: every spool
+feeds a tool. A spool is assigned to a tool slot from the inventory like to any AMS slot. The
+slots live on the client, and `services/prusalink_slots.py` fills them from the inventory's
+assignments when the printer is connected, so a restart does not empty the card.
+
+**Usage per tool.** The slicer lists grams per tool (`filament used [g] = 10.0, 0.0, 4.0`); the
+usage tracker books tool N to the spool in slot N, scaled by progress for a print that did not
+finish. Nothing remaps tools on a toolchanger, so there is no tool-to-gate map as on an MMU. A
+file that names a single filament was sliced for one tool and is booked to the first. The
+per-tool figures are read from the metadata stored with the archive, else from the file, and
+binary G-code counts now too.
+
+**What it cannot do.** Show which tool is printing or a temperature per tool: PrusaLink has
+neither, Prusa Connect does. No slot is ever marked as the one in use.
+
+Files: `prusalink_client.py`, `services/prusalink_slots.py` (new), `printer_manager.py`,
+`usage_tracker.py`; tests in `tests/unit/services/test_prusalink_toolchanger.py`.
+
 ## Part G — xTool (fork-original)
 
 ### G1 · An xTool laser is watched over its V2 protocol ⚠️ not yet run against the laser

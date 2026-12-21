@@ -24,6 +24,7 @@ from backend.app.services.moonraker_client import MoonrakerClient
 from backend.app.services.panda_breath import panda_breath_service
 from backend.app.services.pause_eta import next_pause
 from backend.app.services.prusalink_client import PrusaLinkClient
+from backend.app.services.prusalink_slots import restore_slots
 from backend.app.services.xtool_client import XtoolClient
 from backend.app.utils.ams_humidity import ams_humidity_percent
 from backend.app.utils.kprofile_lookup import build_slot_k_resolver
@@ -1034,7 +1035,16 @@ class PrinterManager:
                 on_print_progress=on_print_progress,
                 on_bed_temp_update=on_bed_temp_update,
                 on_print_running_observed=on_print_running_observed,
+                # A toolchanger (INDX) gets a spool slot per tool. PrusaLink
+                # does not report the tools, so the count is the printer's own.
+                tool_count=printer.nozzle_count or 1,
             )
+            # The slots live on the client only; fill them from the inventory
+            # so a restart does not empty the card.
+            try:
+                await restore_slots(client, printer_id)
+            except Exception as exc:  # noqa: BLE001 - a card with empty slots still watches the printer
+                logger.warning("[Printer %s] Could not restore the spool slots: %s", printer_id, exc)
         elif getattr(printer, "provider", "bambu") == "xtool":
             # An xTool laser over its V2 WebSocket: the same callback surface,
             # watching only — see services/xtool_client.py. The laser may hand

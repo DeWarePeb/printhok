@@ -12,7 +12,10 @@ fetching that file back so the archive gets its print time and filament.
 
 What PrusaLink has no endpoint for, answered with ``False`` instead of
 raising: sending G-code, setting temperatures or fans, homing and jogging,
-the chamber light, layers, AMS, and everything else Bambu-only. Uploading
+the chamber light, layers, AMS, and everything else Bambu-only. That
+includes the tools of a toolchanger (a Core One with an INDX): PrusaLink
+reports one nozzle and no tool list, so the number of tools is the printer's
+``nozzle_count`` and each tool is a slot a spool is assigned to by hand. Uploading
 and starting a print *does* exist on PrusaLink and is deliberately not here
 yet — ``start_print`` and ``upload_file`` return ``False`` and the scheduler
 refuses the printer before it gets that far.
@@ -97,6 +100,15 @@ _EMPTY_EXTERNAL_TRAY: dict[str, Any] = {
     "state": 10,
 }
 
+# A toolchanger's tools are reported as AMS units of four trays, as a Happy
+# Hare MMU's gates are on a Klipper printer, so the global tray id is the tool
+# number and the usage tracker books tool N to the spool in slot N.
+_TOOLS_PER_UNIT = 4
+
+
+def _empty_tool_tray(tool: int) -> dict[str, Any]:
+    return dict(_EMPTY_EXTERNAL_TRAY, id=tool % _TOOLS_PER_UNIT, state=9, exists=False)
+
 
 def _as_dict(value: Any) -> dict[str, Any]:
     """A JSON object from the printer, or an empty one when it sent anything else."""
@@ -146,10 +158,14 @@ class PrusaLinkClient:
         on_print_running_observed: Callable[[dict], None] | None = None,
         poll_interval: float = 3.0,
         timeout: float = 5.0,
+        tool_count: int = 1,
         **_ignored_bambu_callbacks: Any,
     ) -> None:
         if not base_url:
             raise ValueError("PrusaLink base URL is required for Prusa printers")
+        # How many tools the printer has (a Core One with an INDX: 4 or 8).
+        # PrusaLink does not say, so it comes from the printer's settings.
+        self.tool_count = max(1, int(tool_count or 1))
         self.base_url = normalize_base_url(base_url)
         self.auth_token = auth_token or None
         self.serial_number = serial_number
@@ -199,6 +215,16 @@ class PrusaLinkClient:
         # The one "external" slot (virtual tray 254), as on a Klipper printer:
         # filled when a spool is assigned in the inventory.
         self._external_tray: dict[str, Any] = dict(_EMPTY_EXTERNAL_TRAY)
+        # One slot per tool on a toolchanger, filled the same way. Empty on a
+        # single-tool printer, which keeps the external slot instead.
+        self._tool_trays: list[dict[str, Any]] = (
+            [_empty_tool_tray(tool) for tool in range(self.tool_count)] if self.tool_count > 1 else []
+        )
+
+    @property
+    def multi_tool(self) -> bool:
+        """Whether this printer has a slot per tool instead of one external slot."""
+        return self.tool_count > 1
 
     # ------------------------------------------------------------------ HTTP
 
@@ -420,15 +446,17 @@ class PrusaLinkClient:
 
         # One spool, reported like a Bambu's external holder (virtual tray 254)
         # so the card shows an "External" slot and the usage tracker books to it.
-        self.state.tray_now = 254 if active else 255
+        # A toolchanger has a slot per tool instead, and PrusaLink does not say
+        # which tool is printing, so no slot is marked as the one in use.
+        self.state.tray_now = 254 if active and not self.multi_tool else 255
         self.state.raw_data = {
             "provider": PROVIDER,
             "prusalink": status,
             "prusalink_state": raw_state or None,
             "print_duration": elapsed,
             "estimated_time": (elapsed + remaining) if active and (elapsed or remaining) else None,
-            "ams": [],
-            "vt_tray": [dict(self._external_tray)],
+            "ams": self._tool_units(),
+            "vt_tray": self._external_slots(),
         }
 
         self._emit(previous_state)
@@ -543,7 +571,41 @@ class PrusaLinkClient:
     def unregister_raw_message_handler(self, handler: Any) -> None:  # noqa: ARG002
         return None
 
-    # ---------------------------------------------------- external spool slot
+    # --------------------------------------------------------- spool slots
+
+    def _tool_index(self, ams_id: int, tray_id: int) -> int | None:
+        """AMS unit/tray -> tool number, or None when that slot is not a tool."""
+        if not self.multi_tool or int(ams_id) == 255:
+            return None
+        if not 0 <= int(tray_id) < _TOOLS_PER_UNIT:
+            return None
+        tool = int(ams_id) * _TOOLS_PER_UNIT + int(tray_id)
+        return tool if 0 <= tool < self.tool_count else None
+
+    def _tool_units(self) -> list[dict[str, Any]]:
+        """The tool slots as AMS units of four, for the card and the tracker."""
+        units: list[dict[str, Any]] = []
+        for first in range(0, len(self._tool_trays), _TOOLS_PER_UNIT):
+            unit = first // _TOOLS_PER_UNIT
+            units.append(
+                {
+                    "id": unit,
+                    "humidity": None,
+                    "temp": None,
+                    "is_ams_ht": False,
+                    "tray": [dict(tray) for tray in self._tool_trays[first : first + _TOOLS_PER_UNIT]],
+                    "serial_number": f"TOOLS-{self.serial_number}-{unit}",
+                    "sw_ver": "",
+                    "dry_time": 0,
+                    "dry_status": 0,
+                    "dry_sub_status": 0,
+                }
+            )
+        return units
+
+    def _external_slots(self) -> list[dict[str, Any]]:
+        """The external slot; a toolchanger has none, every spool feeds a tool."""
+        return [] if self.multi_tool else [dict(self._external_tray)]
 
     def ams_set_filament_setting(
         self,
@@ -561,36 +623,46 @@ class PrusaLinkClient:
         tray_ctype: int | None = None,  # noqa: ARG002
         then_weight: FilamentWeight | None = None,  # noqa: ARG002
     ) -> bool:
-        """Record what is loaded on the single external slot (AMS 255 / tray 0).
+        """Record what is loaded on a slot: the external one, or a tool's.
 
         The printer has nowhere to store this, so it lives on the client and is
-        reported back in ``vt_tray`` — the same arrangement as a Klipper printer
-        without an MMU.
+        reported back in ``vt_tray`` (external slot, AMS 255 / tray 0) or
+        ``ams`` (a toolchanger's tools) — the same arrangement as a Klipper
+        printer without an MMU.
         """
-        if int(ams_id) != 255 or int(tray_id) != 0:
+        loaded = {
+            "tray_info_idx": tray_info_idx or "",
+            "tray_type": tray_type or "",
+            "tray_sub_brands": tray_sub_brands or "",
+            "tray_color": (tray_color or "").lstrip("#").upper(),
+            "nozzle_temp_min": nozzle_temp_min,
+            "nozzle_temp_max": nozzle_temp_max,
+        }
+        tool = self._tool_index(ams_id, tray_id)
+        if tool is not None:
+            # 10 = filament present. Never 11 (in the hotend): PrusaLink does
+            # not say which tool is the one printing.
+            self._tool_trays[tool].update(loaded, state=10 if tray_type else 9, exists=bool(tray_type))
+            return self._publish_slots()
+        if self.multi_tool or int(ams_id) != 255 or int(tray_id) != 0:
             return False
-        self._external_tray.update(
-            {
-                "tray_info_idx": tray_info_idx or "",
-                "tray_type": tray_type or "",
-                "tray_sub_brands": tray_sub_brands or "",
-                "tray_color": (tray_color or "").lstrip("#").upper(),
-                "nozzle_temp_min": nozzle_temp_min,
-                "nozzle_temp_max": nozzle_temp_max,
-                "state": 11 if tray_type else 10,
-            }
-        )
-        return self._publish_external_tray()
+        self._external_tray.update(loaded, state=11 if tray_type else 10)
+        return self._publish_slots()
 
     def reset_ams_slot(self, ams_id: int, tray_id: int) -> bool:
-        if int(ams_id) != 255 or int(tray_id) != 0:
+        tool = self._tool_index(ams_id, tray_id)
+        if tool is not None:
+            self._tool_trays[tool] = _empty_tool_tray(tool)
+            return self._publish_slots()
+        if self.multi_tool or int(ams_id) != 255 or int(tray_id) != 0:
             return False
         self._external_tray = dict(_EMPTY_EXTERNAL_TRAY)
-        return self._publish_external_tray()
+        return self._publish_slots()
 
-    def _publish_external_tray(self) -> bool:
+    def _publish_slots(self) -> bool:
         raw = dict(self.state.raw_data or {})
-        raw["vt_tray"] = [dict(self._external_tray)]
+        raw["ams"] = self._tool_units()
+        raw["vt_tray"] = self._external_slots()
         self.state.raw_data = raw
         if self.on_state_change:
             self.on_state_change(self.state)

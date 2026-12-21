@@ -1322,9 +1322,14 @@ async def _track_klipper_external_spool(
     # Multi-tool print on a Happy Hare MMU: the slicer lists grams per tool,
     # the tool-to-gate map sent at dispatch (identity when Bambuddy did not
     # dispatch it) says which gate — and so which spool — each tool used.
+    #
+    # The same on a Prusa toolchanger (INDX), where tool N always prints from
+    # slot N: nothing remaps tools there.
     per_tool = _per_tool_grams_from_archive(archive)
-    if getattr(client, "_mmu", False) and per_tool and len(per_tool) > 1:
-        ttg = list(getattr(client, "last_ttg_map", None) or range(len(per_tool)))
+    mmu = bool(getattr(client, "_mmu", False))
+    toolchanger = isinstance(client, PrusaLinkClient) and client.multi_tool
+    if (mmu or toolchanger) and per_tool and len(per_tool) > 1:
+        ttg = list((getattr(client, "last_ttg_map", None) if mmu else None) or range(len(per_tool)))
         results: list[dict] = []
         for tool, grams in enumerate(per_tool):
             gate = ttg[tool] if tool < len(ttg) else tool
@@ -1335,8 +1340,12 @@ async def _track_klipper_external_spool(
 
     # Single spool: whatever was in the hotend when the print started — an MMU
     # gate, or the external / bypass slot.
-    if 0 <= tray_now_at_start < 254 and getattr(client, "_mmu", False):
+    if 0 <= tray_now_at_start < 254 and mmu:
         key = _key_for_gate(tray_now_at_start)
+    elif toolchanger:
+        # A file that names one filament was sliced for a single tool, and a
+        # toolchanger prints that with its first.
+        key = _key_for_gate(0)
     else:
         key = (255, tray_now_at_start - 254 if 254 <= tray_now_at_start <= 255 else 0)
     booked = await _book(key, used_g * scale, 0)
@@ -1344,12 +1353,26 @@ async def _track_klipper_external_spool(
 
 
 def _per_tool_grams_from_archive(archive) -> list[float] | None:
-    """Per-tool grams from the archive's G-code comments, if it is a G-code archive."""
+    """Per-tool grams from the archive's G-code comments, if it is a G-code archive.
+
+    Read from the metadata stored with the archive when the file was fetched,
+    else from the file itself, plain or binary G-code.
+    """
     from backend.app.core.config import settings as app_settings
+    from backend.app.services.bgcode_metadata import is_bgcode, parse_bgcode_metadata
     from backend.app.services.gcode_metadata import parse_gcode_metadata
 
+    extra = getattr(archive, "extra_data", None)
+    stored = extra.get("gcode_metadata") if isinstance(extra, dict) else None
+    stored = stored.get("filament_used_grams_per_tool") if isinstance(stored, dict) else None
+    if isinstance(stored, list) and stored:
+        try:
+            return [float(v) for v in stored]
+        except (TypeError, ValueError):
+            pass
+
     file_path = getattr(archive, "file_path", None) or ""
-    if not str(file_path).lower().endswith(".gcode"):
+    if not str(file_path).lower().endswith((".gcode", ".bgcode", ".gco", ".bgc")):
         return None
     path = Path(file_path)
     if not path.is_absolute():
@@ -1357,7 +1380,8 @@ def _per_tool_grams_from_archive(archive) -> list[float] | None:
             Path(app_settings.base_dir) / path
         )  # SEC-PATH-OK: path is archive.file_path — DB-stored, written by the archive pipeline as dest.relative_to(base_dir); same guard as spoolman_tracking
     try:
-        values = parse_gcode_metadata(path).get("filament_used_grams_per_tool")
+        parser = parse_bgcode_metadata if is_bgcode(path) else parse_gcode_metadata
+        values = parser(path).get("filament_used_grams_per_tool")
     except Exception:  # noqa: BLE001
         return None
     return [float(v) for v in values] if isinstance(values, list) else None
