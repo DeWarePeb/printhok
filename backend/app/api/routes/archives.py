@@ -1386,7 +1386,7 @@ async def search_archives(
         like_pattern = f"%{q}%"
         query = (
             select(PrintArchive)
-            .options(selectinload(PrintArchive.project))
+            .options(selectinload(PrintArchive.project), selectinload(PrintArchive.created_by))
             .where(
                 (
                     (PrintArchive.print_name.ilike(like_pattern))
@@ -1429,7 +1429,7 @@ async def search_archives(
     # Fetch full archive records for matched IDs (excluding soft-deleted, #1343)
     query = (
         select(PrintArchive)
-        .options(selectinload(PrintArchive.project))
+        .options(selectinload(PrintArchive.project), selectinload(PrintArchive.created_by))
         .where(PrintArchive.id.in_(matched_ids), PrintArchive.deleted_at.is_(None))
     )
     if own_only:

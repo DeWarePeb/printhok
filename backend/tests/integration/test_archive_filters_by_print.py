@@ -10,7 +10,9 @@ from __future__ import annotations
 from datetime import datetime
 
 import pytest
+from sqlalchemy import text
 
+from backend.app.core.db_dialect import is_sqlite
 from backend.app.models.archive import PrintArchive
 from backend.app.models.print_log import RUN_OPEN, PrintLogEntry
 from backend.tests.integration.test_archives_last_per_printer import _admin_token, _auth, _user
@@ -110,6 +112,30 @@ async def test_search_under_a_printer_outside_the_callers_finds_nothing(async_cl
     )
 
     assert response.json() == []
+
+
+@pytest.mark.parametrize("indexed", [True, False], ids=["full-text", "like-fallback"])
+async def test_search_names_who_made_the_archive(async_client, db_session, printed, caplog, indexed):
+    """The owner's name is read off the relationship, which both of the
+    search's queries must load: a lazy load there fails the request."""
+    if indexed and is_sqlite():
+        # The app's migrations make this table; the test schema is the models only.
+        await db_session.execute(text("CREATE VIRTUAL TABLE archive_fts USING fts5(print_name)"))
+        await db_session.execute(
+            text("INSERT INTO archive_fts(rowid, print_name) SELECT id, print_name FROM print_archives")
+        )
+    admin = await _admin_token(async_client)
+    _, user_id = await _user(async_client, admin, "maker", ["archives:read_own"])
+    planter = await db_session.get(PrintArchive, printed["planter"])
+    planter.created_by_id = user_id
+    await db_session.commit()
+
+    response = await async_client.get("/api/v1/archives/search", params={"q": "Planter"}, headers=_auth(admin))
+
+    assert response.status_code == 200, response.text
+    assert [(r["print_name"], r["created_by_username"]) for r in response.json()] == [("Planter", "maker")]
+    if is_sqlite():
+        assert ("FTS search failed" in caplog.text) is not indexed
 
 
 # The calendar: the prints of the archives the caller sees, by when they ended.
