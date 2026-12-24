@@ -8124,6 +8124,12 @@ async def _read_timelapse_card(printer) -> tuple[dict[str, int], bool]:
     if not ip_address or _records_no_timelapse(printer):
         # Read, and empty: there is no card, so nothing to re-read during the print.
         return {}, True
+    from backend.app.services import klipper_timelapse
+
+    if klipper_timelapse.is_klipper(printer):
+        # Moonraker's timelapse root, not an FTPS card (C4).
+        klipper_videos, klipper_read = await klipper_timelapse.read_videos(printer)
+        return video_sizes(klipper_videos), klipper_read
     # No card in the slot: nothing to read, and nothing a video could land on.
     if printer_id is not None and not external_storage_present(printer_manager.get_status(printer_id)):
         _forget_missing_timelapse_dirs(printer_id)

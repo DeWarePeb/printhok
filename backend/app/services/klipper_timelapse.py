@@ -57,21 +57,32 @@ def is_klipper(printer) -> bool:
 async def list_videos(printer) -> list[dict[str, Any]]:
     """Videos in Moonraker's ``timelapse`` root, shaped like the FTP listing.
 
-    An empty list is also what a printer without moonraker-timelapse gives:
-    the root does not exist and Moonraker answers 404. That is the same answer
-    as "no videos yet", and the caller treats both the same way.
+    Empty when the listing failed as well; :func:`read_videos` tells the two apart.
+    """
+    return (await read_videos(printer))[0]
+
+
+async def read_videos(printer) -> tuple[list[dict[str, Any]], bool]:
+    """``(videos, read)``: the listing, and whether Moonraker answered it.
+
+    A baseline needs the second half: an empty listing from a host that did not
+    answer would make every older video look like this print's (#3412). A
+    printer without moonraker-timelapse has no such root and answers 404, which
+    is an answer: no videos.
     """
     base_url = _base_url(printer)
     if not base_url:
-        return []
+        return [], True
     try:
         async with httpx.AsyncClient(timeout=_TIMEOUT) as client:
             response = await client.get(f"{base_url}/server/files/list?root=timelapse", headers=_headers(printer))
+            if response.status_code == 404:
+                return [], True
             response.raise_for_status()
             payload = response.json()
-    except Exception as exc:  # noqa: BLE001 - no timelapse root, or the host is down
+    except Exception as exc:  # noqa: BLE001 - the host is down, or answered something else
         logger.debug("[TIMELAPSE] Moonraker listing failed for %s: %s", getattr(printer, "name", "?"), exc)
-        return []
+        return [], False
 
     files = payload.get("result", payload)
     if isinstance(files, dict):
@@ -92,7 +103,7 @@ async def list_videos(printer) -> list[dict[str, Any]]:
                 "modified": entry.get("modified"),
             }
         )
-    return videos
+    return videos, True
 
 
 async def download(printer, remote_path: str, expected_size: int | None = None) -> bytes | None:
@@ -166,9 +177,17 @@ async def settled(printer, remote_path: str, size: int, *, wait: float = 2.0) ->
 
 
 async def delete(printer, remote_path: str) -> bool:
-    """Remove the video from the printer, once it is safely attached."""
+    """Remove the video from the printer, once it is safely attached.
+
+    Not while "Delete timelapses from the printer after archiving" is off
+    (#2842), the default since v1.4.1: the same setting as a Bambu's card.
+    """
+    from backend.app.services.bambu_ftp import _timelapse_delete_enabled
+
     base_url = _base_url(printer)
     if not base_url:
+        return False
+    if not await _timelapse_delete_enabled(remote_path, getattr(printer, "name", "")):
         return False
     try:
         async with httpx.AsyncClient(timeout=_TIMEOUT) as client:
