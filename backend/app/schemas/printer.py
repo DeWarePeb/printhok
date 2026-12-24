@@ -448,6 +448,12 @@ class PrinterResponse(PrinterBase):
         """Readers see the camera URLs without the password in them."""
         return _mask_url_login(value)
 
+    @field_validator("api_url", mode="after")
+    @classmethod
+    def _api_url_credentials(cls, value: str | None) -> str | None:
+        """The same for a Moonraker or PrusaLink URL with a login in it (fork)."""
+        return _mask_url_login(value)
+
 
 class PrinterResponseWithSecret(PrinterResponse):
     """PrinterResponse + access_code and the full camera URLs. Returned ONLY to callers with
@@ -464,6 +470,12 @@ class PrinterResponseWithSecret(PrinterResponse):
     @classmethod
     def _camera_credentials(cls, value: str | None) -> str | None:
         """Editors keep the full camera URLs, to edit them."""
+        return value
+
+    @field_validator("api_url", mode="after")
+    @classmethod
+    def _api_url_credentials(cls, value: str | None) -> str | None:
+        """Editors keep the full printer URL as well (fork)."""
         return value
 
 

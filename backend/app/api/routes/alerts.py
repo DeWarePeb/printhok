@@ -17,9 +17,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.api.routes.maintenance import _get_printer_maintenance_internal, ensure_default_types
 from backend.app.api.routes.settings import get_setting
-from backend.app.core.auth import RequirePermissionIfAuthEnabled
+from backend.app.core.auth import RequestPrinterScope, RequirePermissionIfAuthEnabled
 from backend.app.core.database import get_db
 from backend.app.core.permissions import Permission
+from backend.app.core.printer_scope import PrinterScope
 from backend.app.models.printer import Printer
 from backend.app.models.spool import Spool
 from backend.app.models.spool_assignment import SpoolAssignment
@@ -56,13 +57,18 @@ async def get_alerts_summary(
     db: AsyncSession = Depends(get_db, scope="function"),
     _m: User | None = RequirePermissionIfAuthEnabled(Permission.MAINTENANCE_READ),
     _i: User | None = RequirePermissionIfAuthEnabled(Permission.INVENTORY_READ),
+    printer_scope: PrinterScope = RequestPrinterScope,
 ):
     """Maintenance due (or nearly), spools below their threshold, printers reporting a fault."""
     await ensure_default_types(db)
 
     maintenance_due: list[dict] = []
     maintenance_warning: list[dict] = []
-    printers = (await db.execute(select(Printer).where(Printer.is_active.is_(True)))).scalars().all()
+    query = select(Printer).where(Printer.is_active.is_(True))
+    # Only the printers the caller may see, like every other printer list.
+    if (clause := printer_scope.where(Printer.id)) is not None:
+        query = query.where(clause)
+    printers = (await db.execute(query)).scalars().all()
     for printer in printers:
         overview = await _get_printer_maintenance_internal(printer.id, db, commit=False)
         for item in overview.maintenance_items:
@@ -123,12 +129,15 @@ async def get_alerts_summary(
     # spools come from — in Spoolman mode both are equally beside the point.
     # A spool can sit in slots on more than one printer, so this is a list.
     if low_stock:
-        rows = await db.execute(
+        loaded = (
             select(SpoolAssignment.spool_id, Printer.name)
             .join(Printer, Printer.id == SpoolAssignment.printer_id)
             .where(SpoolAssignment.spool_id.in_([s["spool_id"] for s in low_stock]))
             .order_by(Printer.name)
         )
+        if (clause := printer_scope.where(Printer.id)) is not None:
+            loaded = loaded.where(clause)
+        rows = await db.execute(loaded)
         loaded_in: dict[int, list[str]] = {}
         for spool_id, printer_name in rows.all():
             names = loaded_in.setdefault(spool_id, [])

@@ -16,6 +16,7 @@ from backend.app.core.auth import (
     probe_permissions_if_auth_enabled,
 )
 from backend.app.core.database import get_db
+from backend.app.core.logging_filters import redact_url_credentials
 from backend.app.core.permissions import Permission
 from backend.app.core.printer_scope import PrinterScope
 from backend.app.core.tasks import spawn_background_task
@@ -576,7 +577,7 @@ async def list_ha_entities(
 async def list_moonraker_devices(
     printer_id: int,
     db: AsyncSession = Depends(get_db, scope="function"),
-    _: User | None = RequirePermissionIfAuthEnabled(Permission.SMART_PLUGS_READ),
+    _: User | None = RequirePrinterPermissionIfAuthEnabled(Permission.SMART_PLUGS_READ),
 ):
     """The `[power]` devices configured on a Klipper printer's Moonraker (Voron patch series).
 
@@ -592,7 +593,7 @@ async def list_moonraker_devices(
         return await list_moonraker_power_devices(printer.api_url, printer.auth_token)
     except Exception as exc:  # noqa: BLE001 - host down, or [power] not configured at all
         logger.warning("Could not list Moonraker power devices for printer %s: %s", printer_id, exc)
-        raise HTTPException(502, f"Could not reach Moonraker: {exc}") from exc
+        raise HTTPException(502, f"Could not reach Moonraker: {redact_url_credentials(str(exc))}") from exc
 
 
 @router.get("/ha/sensors", response_model=list[HASensorEntity])

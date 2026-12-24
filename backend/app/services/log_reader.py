@@ -275,9 +275,16 @@ async def collect_sensitive_strings(db: AsyncSession) -> dict[str, str]:
 
     # Printer names, serial numbers, IP addresses, and access codes
     result = await db.execute(
-        select(Printer.name, Printer.serial_number, Printer.ip_address, Printer.access_code, Printer.model)
+        select(
+            Printer.name,
+            Printer.serial_number,
+            Printer.ip_address,
+            Printer.access_code,
+            Printer.model,
+            Printer.auth_token,
+        )
     )
-    for name, serial, ip_address, access_code, model in result.all():
+    for name, serial, ip_address, access_code, model, auth_token in result.all():
         if name and not _is_model_name(name, model):
             sensitive_strings[name] = "[PRINTER]"
         if serial:
@@ -286,6 +293,9 @@ async def collect_sensitive_strings(db: AsyncSession) -> dict[str, str]:
             sensitive_strings[ip_address] = "[IP]"
         if access_code:
             sensitive_strings[access_code] = "[ACCESS_CODE]"
+        # Fork: the Moonraker or PrusaLink API key, or an xTool's pairing token.
+        if auth_token:
+            sensitive_strings[auth_token] = "[API_KEY]"
 
     # Virtual printer serials. Stored only as a suffix: the serial is the
     # model's prefix plus it, and many prefixes (A2L, P2S, H2D, X2D) are past

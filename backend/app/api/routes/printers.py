@@ -24,6 +24,7 @@ from backend.app.core.auth import (
 )
 from backend.app.core.config import settings
 from backend.app.core.database import get_db
+from backend.app.core.logging_filters import redact_url_credentials
 from backend.app.core.permissions import Permission
 from backend.app.core.printer_scope import PrinterScope, location_grantees
 from backend.app.core.tasks import spawn_background_task
@@ -2642,7 +2643,7 @@ async def print_printer_file(
 @router.get("/{printer_id}/klipper/chamber-candidates")
 async def klipper_chamber_candidates(
     printer_id: int,
-    _=RequirePermissionIfAuthEnabled(Permission.PRINTERS_READ),
+    _=RequirePrinterPermissionIfAuthEnabled(Permission.PRINTERS_READ),
 ):
     """Objects on this Klipper printer that could report the chamber.
 
@@ -2660,14 +2661,14 @@ async def klipper_chamber_candidates(
     try:
         return await asyncio.to_thread(client.chamber_candidates)
     except Exception as exc:  # noqa: BLE001 - an unreachable printer is a 503, not a 500
-        raise HTTPException(503, f"Could not ask the printer: {exc}") from exc
+        raise HTTPException(503, f"Could not ask the printer: {redact_url_credentials(str(exc))}") from exc
 
 
 @router.post("/{printer_id}/klipper/import-history")
 async def import_klipper_history(
     printer_id: int,
     limit: int = 500,
-    _=RequirePermissionIfAuthEnabled(Permission.ARCHIVES_CREATE),
+    _=RequirePrinterPermissionIfAuthEnabled(Permission.ARCHIVES_CREATE),
     db: AsyncSession = Depends(get_db, scope="function"),
 ):
     """Import past jobs from Moonraker's history into the archive (Voron patch series).
@@ -2689,13 +2690,13 @@ async def import_klipper_history(
         return await import_history(db, printer_id, client, limit=max(1, min(limit, 5000)))
     except Exception as exc:  # noqa: BLE001 - Moonraker unreachable or answering something else
         logger.warning("Klipper history import failed for printer %s: %s", printer_id, exc)
-        raise HTTPException(502, f"Could not read Moonraker's job history: {exc}") from exc
+        raise HTTPException(502, f"Could not read Moonraker's job history: {redact_url_credentials(str(exc))}") from exc
 
 
 @router.get("/{printer_id}/klipper/macros")
 async def klipper_macros(
     printer_id: int,
-    _=RequirePermissionIfAuthEnabled(Permission.PRINTERS_READ),
+    _=RequirePrinterPermissionIfAuthEnabled(Permission.PRINTERS_READ),
 ):
     """The macros this Klipper printer defines (Voron patch series).
 
@@ -2713,14 +2714,14 @@ async def klipper_macros(
     try:
         return {"macros": await asyncio.to_thread(client.list_macros)}
     except Exception as exc:  # noqa: BLE001 - an unreachable printer is a 503, not a 500
-        raise HTTPException(503, f"Could not ask the printer: {exc}") from exc
+        raise HTTPException(503, f"Could not ask the printer: {redact_url_credentials(str(exc))}") from exc
 
 
 @router.get("/{printer_id}/klipper/console")
 async def klipper_console(
     printer_id: int,
     count: int = 100,
-    _=RequirePermissionIfAuthEnabled(Permission.PRINTERS_READ),
+    _=RequirePrinterPermissionIfAuthEnabled(Permission.PRINTERS_READ),
 ):
     """Recent commands and responses from Moonraker's G-code store.
 
@@ -2737,7 +2738,7 @@ async def klipper_console(
     try:
         return {"entries": await asyncio.to_thread(client.console_log, count)}
     except Exception as exc:  # noqa: BLE001 - an unreachable printer is a 503, not a 500
-        raise HTTPException(503, f"Could not ask the printer: {exc}") from exc
+        raise HTTPException(503, f"Could not ask the printer: {redact_url_credentials(str(exc))}") from exc
 
 
 @router.post("/{printer_id}/klipper/gcode")
