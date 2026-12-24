@@ -1279,10 +1279,7 @@ async def _track_klipper_external_spool(
         if not await _charge_spool(db, spool, grams):
             return None
         percent = round(grams / (spool.label_weight or 1000) * 100)
-        cost = None
-        cost_per_kg = spool.cost_per_kg if spool.cost_per_kg is not None else default_filament_cost
-        if cost_per_kg > 0:
-            cost = round((grams / 1000.0) * cost_per_kg, 2)
+        cost = spool_usage_cost(grams, spool.cost_per_kg, default_filament_cost)
         db.add(
             SpoolUsageHistory(
                 spool_id=spool.id,

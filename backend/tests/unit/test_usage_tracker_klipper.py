@@ -118,3 +118,25 @@ async def test_archive_without_estimate_books_nothing():
     assert (
         await _track_klipper_external_spool(1, 42, "completed", "x", set(), _pm(MoonrakerClient("http://v")), db) == []
     )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("spool_price", "default_price", "cost"), [(0.0, 25.0, 0.0), (None, 25.0, 0.25), (None, 0, None)]
+)
+async def test_a_price_of_zero_is_free_filament(spool_price, default_price, cost):
+    """As every other print's booking since #4011: 0 is a price, no price is not."""
+    db = _db(MagicMock(filament_used_grams=10.0), MagicMock(spool_id=7), _spool(cost_per_kg=spool_price))
+    out = await _track_klipper_external_spool(
+        1,
+        42,
+        "completed",
+        "x.gcode",
+        set(),
+        _pm(MoonrakerClient("http://v")),
+        db,
+        tray_now_at_start=254,
+        last_progress=100.0,
+        default_filament_cost=default_price,
+    )
+    assert out[0]["cost"] == cost
