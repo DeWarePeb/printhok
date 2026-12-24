@@ -5,7 +5,11 @@ decides: what counts as drift, and that the allowlist can only shrink.
 """
 
 import importlib.util
+import shutil
+import subprocess
 from pathlib import Path
+
+import pytest
 
 SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "check_postgres_upgrade.py"
 _spec = importlib.util.spec_from_file_location("check_postgres_upgrade", SCRIPT)
@@ -80,3 +84,70 @@ def test_the_database_name_and_driver_are_replaced_in_the_url():
     url = "postgresql+asyncpg://u:p@db:5432/postgres?sslmode=disable"
     assert check.with_database(url, "x") == "postgresql://u:p@db:5432/x?sslmode=disable"
     assert check.with_database(url, "x", "asyncpg") == "postgresql+asyncpg://u:p@db:5432/x?sslmode=disable"
+
+
+@pytest.fixture
+def git(tmp_path, monkeypatch):
+    """Run git in an empty repository that the script takes for its own."""
+    if shutil.which("git") is None:
+        pytest.skip("git is not installed")
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    identity = ("-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false")
+
+    def run(*args):
+        subprocess.run(["git", *identity, *args], cwd=repo, check=True, capture_output=True)
+
+    run("init", "-b", "main")
+    monkeypatch.setattr(check, "REPO", repo)
+    return run
+
+
+def _release(git, tag):
+    git("commit", "--allow-empty", "-m", tag)
+    git("tag", tag)
+
+
+def test_the_newest_release_is_the_newest_stable_one(git):
+    for tag in ("v1.9.0", "v1.10.0", "v1.11.0b1", "v1.11.0b1-daily.20261224"):
+        _release(git, tag)
+    assert check.newest_stable_release() == "v1.10.0"
+
+
+def test_a_release_newer_than_the_forks_base_is_named_but_not_checked(git, capsys):
+    """Upstream released v1.4.1 after the fork branched off: upgrading "from" it
+    would go back in time."""
+    _release(git, "v1.4.0")
+    git("checkout", "-b", "fork")
+    git("commit", "--allow-empty", "-m", "fork work")
+    git("checkout", "main")
+    _release(git, "v1.4.1")
+    git("checkout", "fork")
+    assert check.newest_stable_release() == "v1.4.0"
+    assert "not checked: v1.4.1" in capsys.readouterr().out
+    # The rebase onto v1.4.1 brings it in without anyone editing a version.
+    git("rebase", "main")
+    assert check.newest_stable_release() == "v1.4.1"
+    assert capsys.readouterr().out == ""
+
+
+def test_no_contained_release_stops_the_check(git):
+    git("commit", "--allow-empty", "-m", "first")
+    with pytest.raises(SystemExit, match="no release tags found"):
+        check.newest_stable_release()
+    git("checkout", "--orphan", "elsewhere")
+    _release(git, "v1.4.1")
+    git("checkout", "main")
+    with pytest.raises(SystemExit, match="contains none of the release tags"):
+        check.newest_stable_release()
+
+
+def test_a_shallow_clone_stops_the_check(git, tmp_path, monkeypatch):
+    """Its cut-off history would leave releases out without saying so."""
+    _release(git, "v1.4.0")
+    _release(git, "v1.4.1")
+    shallow = tmp_path / "shallow"
+    git("clone", "--depth", "1", check.REPO.as_uri(), str(shallow))
+    monkeypatch.setattr(check, "REPO", shallow)
+    with pytest.raises(SystemExit, match="shallow clone"):
+        check.newest_stable_release()

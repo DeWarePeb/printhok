@@ -218,14 +218,38 @@ asyncio.run(database.init_db())
 """
 
 
+def _git(*args: str) -> str:
+    return subprocess.run(["git", *args], cwd=REPO, check=True, capture_output=True, text=True).stdout
+
+
+def _stable_releases(*filters: str) -> list[str]:
+    """Stable release tags, newest first; ``filters`` are extra ``git tag`` arguments."""
+    tags = _git("tag", "--list", *filters, "--sort=-v:refname", "v*").split()
+    return [t for t in tags if re.fullmatch(r"v\d+(\.\d+)+", t)]
+
+
 def newest_stable_release() -> str:
-    tags = subprocess.run(
-        ["git", "tag", "--list", "v*", "--sort=-v:refname"], cwd=REPO, check=True, capture_output=True, text=True
-    ).stdout.split()
-    stable = [t for t in tags if re.fullmatch(r"v\d+(\.\d+)+", t)]
+    """The newest stable release this code contains (its tag is an ancestor of HEAD).
+
+    A fork can be based on an older release than the newest one upstream. A
+    database of a release this code does not contain is no upgrade: it has columns
+    from the future, which no migration here could account for. Such releases are
+    named in the output, and are checked once a rebase brings them in.
+    """
+    # A shallow clone lacks the history that says which releases it contains, so
+    # it would quietly pick an older one, or none.
+    if _git("rev-parse", "--is-shallow-repository").strip() == "true":
+        sys.exit("shallow clone: cannot tell which releases this code contains; run git fetch --unshallow")
+    stable = _stable_releases()
     if not stable:
         sys.exit("no release tags found; fetch them (git fetch --tags)")
-    return stable[0]
+    contained = _stable_releases("--merged", "HEAD")
+    if not contained:
+        sys.exit("HEAD contains none of the release tags; is this the right clone?")
+    skipped = [t for t in stable if t not in contained]
+    if skipped:
+        print(f"not in this code's history, so not checked: {', '.join(skipped)}")
+    return contained[0]
 
 
 def extract_release(tag: str, into: Path) -> Path:
@@ -379,7 +403,9 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--url", required=True, help="PostgreSQL server URL (its database is only used to connect)")
     parser.add_argument(
-        "--from-release", action="append", help=f"start release(s); default {FIRST_PG_RELEASE} and the newest stable"
+        "--from-release",
+        action="append",
+        help=f"start release(s); default {FIRST_PG_RELEASE} and the newest stable one in HEAD",
     )
     args = parser.parse_args()
     releases = args.from_release or sorted({FIRST_PG_RELEASE, newest_stable_release()})
