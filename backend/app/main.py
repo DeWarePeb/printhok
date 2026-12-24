@@ -1259,6 +1259,12 @@ async def _is_bambuddy_authorized_print(printer_id: int, state: PrinterState, db
         # print started from the printer's own print history never reports one
         # (#3957), so once the grace period is over it is decided like "0", a
         # print started outside the cloud.
+        #
+        # Fork: a Klipper, PrusaLink or xTool printer never reports one, for any
+        # print, so its silence says nothing about who started the job. Defer,
+        # as before v1.4.1, rather than stop every print a minute in.
+        if isinstance(printer_manager.get_client(printer_id), FORK_PROVIDER_CLIENTS):
+            return None
         now = time.monotonic()
         first_seen = _empty_subtask_id_since.setdefault(printer_id, now)
         if now - first_seen < _KILL_SWITCH_EMPTY_SUBTASK_ID_GRACE_SECONDS:
