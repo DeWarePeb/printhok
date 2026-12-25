@@ -9871,6 +9871,7 @@ export function AddPrinterModal({
                 <div>
                   <label className="block text-sm text-bambu-gray mb-1">{t('printers.modal.prusalinkApiKey')}</label>
                   <input
+                    {...NO_AUTOFILL_SECRET}
                     type="password"
                     required
                     className="w-full px-3 py-2 bg-bambu-dark border border-bambu-dark-tertiary rounded-lg text-white focus:border-bambu-green focus:outline-none"
@@ -9907,6 +9908,7 @@ export function AddPrinterModal({
                 <div>
                   <label className="block text-sm text-bambu-gray mb-1">{t('printers.modal.moonrakerApiKey')}</label>
                   <input
+                    {...NO_AUTOFILL_SECRET}
                     type="password"
                     className="w-full px-3 py-2 bg-bambu-dark border border-bambu-dark-tertiary rounded-lg text-white focus:border-bambu-green focus:outline-none"
                     value={form.auth_token || ''}
@@ -10648,6 +10650,7 @@ function EditPrinterModal({
                 <div>
                   <label className="block text-sm text-bambu-gray mb-1">{t('printers.modal.prusalinkApiKey')}</label>
                   <input
+                    {...NO_AUTOFILL_SECRET}
                     type="password"
                     className="w-full px-3 py-2 bg-bambu-dark border border-bambu-dark-tertiary rounded-lg text-white focus:border-bambu-green focus:outline-none"
                     value={form.auth_token}
@@ -10683,6 +10686,7 @@ function EditPrinterModal({
                 <div>
                   <label className="block text-sm text-bambu-gray mb-1">{t('printers.modal.moonrakerApiKey')}</label>
                   <input
+                    {...NO_AUTOFILL_SECRET}
                     type="password"
                     className="w-full px-3 py-2 bg-bambu-dark border border-bambu-dark-tertiary rounded-lg text-white focus:border-bambu-green focus:outline-none"
                     value={form.auth_token}
