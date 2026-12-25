@@ -60,7 +60,8 @@ git diff --stat <current-base>..upstream/main -- \
 
 The current base is recorded at the top of [`features.md`](features.md) and in
 [`../../NOTICE-modifications.md`](../../NOTICE-modifications.md); at the time of writing it is
-`2ddb5b51` (since 2026-12-15; before that `d469ee6e`, `98ecaf50` and `9b2c49d8`).
+`6b98150b`, tag `v1.4.1` (since 2026-12-25; before that `2ddb5b51`, `d469ee6e`, `98ecaf50` and
+`9b2c49d8`).
 
 **Look at `upstream/dev`, not only at `upstream/main`.** This is the part that is easy to get wrong.
 Upstream develops on `dev` and moves `main` at release, so `main` can sit still for weeks while the
@@ -102,7 +103,7 @@ git checkout voron
 git rebase --onto upstream/main <current-base> voron
 ```
 
-Or onto a specific release tag: `git rebase --onto v1.4.1 2ddb5b51 voron`.
+Or onto a specific release tag: `git rebase --onto v1.4.2 6b98150b voron`.
 
 ### 3. Resolve
 
@@ -113,8 +114,8 @@ Or onto a specific release tag: `git rebase --onto v1.4.1 2ddb5b51 voron`.
 | `backend/app/api/routes/printers.py` | Frequent | Ours: probe/create/test for Moonraker, PATCH deriving the IP |
 | `backend/app/core/database.py` | Frequent — everyone adds migrations | Our migrations are additive. Keep both sides, ours last |
 | `frontend/src/i18n/locales/*.ts` | Every release | Keep both key blocks. Fourteen locales; missing keys render as English, they do not crash |
-| `README.md`, `NOTICE-modifications.md`, `docs/printhok/*` | Guaranteed, on README | Ours wins: `git checkout --ours README.md`. Then read upstream's README diff separately for new install flags or requirements worth folding into ours |
-| `CHANGELOG.md` | Guaranteed, and huge | Theirs wins: `git checkout --theirs CHANGELOG.md`. The fork does not write to it — fork changes are recorded in `features.md` |
+| `README.md`, `NOTICE-modifications.md`, `docs/printhok/*` | Guaranteed, on README | The fork wins: `git checkout --theirs README.md` (in a rebase `--theirs` is the commit being replayed, `--ours` is upstream). Then read upstream's README diff separately for new install flags or requirements worth folding into ours |
+| `CHANGELOG.md` | Guaranteed, and huge | Upstream wins: `git checkout --ours CHANGELOG.md` (same reversal). The fork does not write to it — fork changes are recorded in `features.md` |
 
 New files (`moonraker_client.py`, `moonraker_dispatch.py`, `gcode_metadata.py`,
 `klipper_archive.py`, `alerts.py`, `tv.py`, `open_filament_database.py`,
@@ -211,6 +212,48 @@ Run this before and after any sync. Every line should be true.
 ---
 
 ## Sync log
+
+### 2026-12-25: `2ddb5b51` → `6b98150b` (v1.4.1)
+
+One upstream release: 108 upstream commits, 675 upstream files, 61 of them also touched by the fork.
+Done on local branch `rebase-141`. 162 of 164 commits replayed; two dropped because upstream carries
+the same change (PapaParse/es-toolkit, the Pillow audit exception). No feature landed upstream.
+Seven commits stopped the rebase:
+
+- `main.py` (C4): upstream lists the timelapse directories over one FTPS connection now (#4008);
+  the Klipper branch sits in front of it
+- `main.py` (Bambu-only steps): `_has_bambu_camera` guards upstream's `wait_for_live_frame` (#4063)
+- `PrintersPage.tsx`: upstream's conditional card `onClick` with the laser's drag handlers off
+- `config.py` twice (version and repository stay the fork's), `ja.ts` (upstream's プリンター), README
+
+Found after the rebase, by reading upstream's diff rather than by a conflict:
+
+- **Kill switch.** Upstream stops a print whose `subtask_id` stays empty for a minute (#3957). A
+  Klipper, PrusaLink or xTool printer never reports one, so with the kill switch on every print there
+  would have been stopped. `_is_bambuddy_authorized_print` defers for the fork's clients
+- **Timelapses stay on the printer** by default (#2842); see C4 in `features.md`
+- **Free filament** (#4011): the fork's own booking uses `spool_usage_cost` now
+- **Czech** is a new locale; the fork's 238 keys are in it
+- **Password boxes** (#3991): vitest found the four Moonraker and PrusaLink key fields that a password
+  manager could still fill in
+- **Hardening.** Upstream's two security commits led to a look at the fork's own routes: the login in
+  an `api_url` is masked for readers, the Klipper read routes, the history import, the Moonraker
+  device list and `/alerts/summary` keep to the caller's printer scope, and `auth_token` is redacted
+  from support logs
+
+Worth a look next time: the alert banner and `/farm` show built-in maintenance tasks by their
+English name, while upstream's maintenance page translates them since #4052.
+
+Checks in a cloud container (Python 3.11, Node 22, TZ Europe/Amsterdam): ruff, basedpyright (baseline
+lock) clean; backend pytest in four shards 26,379 passed, 16 skipped, 2 failed; the two, in
+`test_export_date_to_and_speed_mode`, fail the same on a clean `v1.4.1` in that time zone and pass on
+both with `TZ=UTC`. SpoolBuddy 189 passed. vitest 7,952 of 7,955: the password boxes above, fixed
+since (54 printer page files, 616 tests, green), one date test that fails on clean `v1.4.1` just after
+local midnight too, one failure and one stray timer error under load that did not come back alone.
+`tsc -b`, eslint, knip, i18n parity, vite build and the browser baseline clean, with `xlsx` 0.18.5 in
+place of 0.20.3 (its host was blocked there). A database written by `eddb7c21` with rows in nearly
+every table upgraded without losing a value, on SQLite and PostgreSQL 16;
+`check_postgres_upgrade.py` found no drift. Not run on a printer, and not on LXC 109.
 
 ### 2026-12-15: `d469ee6e` → `2ddb5b51` (v1.4.0 + 4)
 

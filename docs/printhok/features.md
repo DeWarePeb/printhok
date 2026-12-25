@@ -4,7 +4,7 @@ Every change this fork makes to [maziggy/bambuddy](https://github.com/maziggy/ba
 for, which files carry it, and what is still open. This is the checklist for a rebase: after moving
 the series onto a new upstream base, everything below must still be true.
 
-Base: upstream `main` at `2ddb5b51` (v1.4.0 + 4, since 2026-12-15; before that `d469ee6e`). Commits are given as they exist on `voron` today; a rebase
+Base: upstream tag `v1.4.1` (`6b98150b`, since 2026-12-25; before that `2ddb5b51`). Commits are given as they exist on `voron` today; a rebase
 rewrites the SHAs but not the order or the subjects.
 
 **Legend:** ✅ done and in use · ⚠️ done with a known gap · ⬜ deliberately not done
@@ -469,6 +469,11 @@ Both safety gates carry over: a short download returns None so the printer keeps
 mid-render serves its own short length.
 
 New file `services/klipper_timelapse.py`.
+
+Since v1.4.1 the delete follows upstream's "Delete timelapses from the printer after archiving"
+(#2842), off by default, so the video stays on the Klipper host. The baseline at print start reads
+Moonraker's timelapse root as well (`read_videos`): with older videos left there, it is what tells
+the new one apart.
 
 ### C5 · `exclude_object` drives the skip-objects UI ✅ `08ca81c3`
 

@@ -5,9 +5,9 @@ shown in the UI as **Printhok**)
 is a modified version of [maziggy/bambuddy](https://github.com/maziggy/bambuddy). The upstream
 license (AGPL-3.0), copyright and history are kept unchanged.
 
-**Base:** upstream `main` at `2ddb5b51`, four commits after tag `v1.4.0` (rebased 2026-12-15; previous bases `d469ee6e`, just after `v1.3.2`, `98ecaf50`, just after `v1.2.5.7`, and `9b2c49d8`, just after `v1.2.5.5`).
+**Base:** upstream tag `v1.4.1`, `6b98150b` (rebased 2026-12-25; previous bases `2ddb5b51`, just after `v1.4.0`, `d469ee6e`, just after `v1.3.2`, `98ecaf50`, just after `v1.2.5.7`, and `9b2c49d8`, just after `v1.2.5.5`).
 **Form:** a rebased patch series, one commit per subject. The complete list of modifications is the
-commit range `2ddb5b51..voron`; every commit touching an upstream file explains the change in its
+commit range `6b98150b..voron`; every commit touching an upstream file explains the change in its
 message.
 
 The backend, the service name (`bambuddy`), the install paths and the HTTP API remain upstream's. The
